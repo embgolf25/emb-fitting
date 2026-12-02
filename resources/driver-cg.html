@@ -79,6 +79,28 @@ h2{font-size:17px;font-weight:700;margin-bottom:6px}
 .read div{font-size:13px;color:var(--text2)}
 .read strong{display:block;color:var(--text);font-size:13px;margin-bottom:3px}
 .foot{font-size:12px;color:var(--text3);margin-top:22px}
+.lbl-sm{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text3)}
+#pills{margin-bottom:12px}
+.hrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.hrow .brand-name{width:80px}
+.hchip{font-family:var(--font);display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text);background:var(--bg);border:1.5px solid;border-radius:999px;padding:6px 11px;min-height:34px;cursor:pointer}
+.hchip b{width:9px;height:9px;border-radius:50%;display:inline-block}
+.hchip.off{opacity:.35;border-style:dashed}
+.hchip .adj{font-size:13px;color:var(--text3)}
+.wpanel{border:1px solid var(--border);border-radius:var(--radius2);padding:14px 16px;margin-top:12px;background:var(--bg2)}
+.wpanel .sub{color:var(--text2);font-size:12px;margin:2px 0 10px}
+.wrow{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--border)}
+.wrow.hid{opacity:.4}
+.wname{font-size:13px;font-weight:700}
+.wname small{display:block;font-size:11px;font-weight:500;color:var(--text3)}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{font-family:var(--font);font-size:12px;font-weight:600;color:var(--text2);background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:6px 10px;min-height:34px;cursor:pointer}
+.seg button span{display:block;font-size:10px;font-weight:500;color:var(--text3)}
+.seg button.on{color:#fff;border-color:transparent}
+.seg button.on span{color:rgba(255,255,255,.85)}
+.wread{grid-column:2;font-size:12px;color:var(--text2)}
+.wread em{font-style:normal;color:var(--text3)}
+@media(max-width:640px){.wrow{grid-template-columns:1fr}.wread{grid-column:1}.hrow .brand-name{width:100%}}
 @media(max-width:640px){.header{padding:0 16px}.wrap{padding:20px 16px 48px}.top-links a span{display:none}.cmp>div{padding:9px 10px}.brand-name{width:100%}}
 </style>
 </head>
@@ -108,10 +130,13 @@ h2{font-size:17px;font-weight:700;margin-bottom:6px}
   </div>
 
   <div class="bar">
-    <div id="pills" class="bar" style="margin:0"></div>
+    <span class="lbl-sm">Heads shown</span>
+    <button class="btn" id="allOn">Show all</button>
+    <button class="btn" id="allOff">Hide all</button>
     <div class="spacer"></div>
     <span class="status" id="status">Loading heads</span>
   </div>
+  <div id="pills"></div>
   <div class="bar" id="views">
     <button class="btn" data-v="34">3/4 view</button>
     <button class="btn" data-v="addr">Address</button>
@@ -127,6 +152,12 @@ h2{font-size:17px;font-weight:700;margin-bottom:6px}
   </div>
 
   <div id="stage"><div class="hint">Approximate CG positions · EMB Golf</div></div>
+
+  <section class="wpanel" id="wpanel" hidden>
+    <h2>Weight settings</h2>
+    <p class="sub">Pick a setting and the dot slides to it. Faint dots mark every position the head can reach. Heel-toe moves come from The Golf Lab's measurements and are drawn at 3× true size so they're visible.</p>
+    <div id="weights"></div>
+  </section>
 
   <div class="zones">
     <div class="zone"><span style="background:#b4dcf5"></span>Forward: low spin</div>
@@ -150,17 +181,18 @@ h2{font-size:17px;font-weight:700;margin-bottom:6px}
       <div><strong>Heel to toe</strong>Shot-shape bias. CG toward the heel helps the face close, which favors a draw. Toward the toe favors a fade.</div>
       <div><strong>Height above the sole</strong>Low, mid or high, taken from each head's CG label. Lower CG generally means less spin.</div>
       <div><strong>Grouped dots</strong>Heads with the same ratings sit in a small ring. The spacing inside a ring is only there so you can see each one.</div>
+      <div><strong>Weight settings</strong>For adjustable heads, the dot starts at the stock setting. Changing the setting moves it by The Golf Lab's measured heel-toe shift, drawn at 3× scale. Only heel-toe is moved; measured CG height is listed but changes by about 1 mm or less.</div>
     </div>
   </section>
 
-  <p class="foot" id="foot">Ratings come from the EMB Fitting equipment database. Head shape shown is a generic 460cc right-handed profile, not any one model.</p>
+  <p class="foot" id="foot">Ratings come from the EMB Fitting equipment database. Weight setting shifts come from The Golf Lab's measurements. Head shape shown is a generic 460cc right-handed profile, not any one model.</p>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // ─── STATE (declared first) ──────────────────────────────────────────────────
-var heads = [], objs = [], selected = [], activeBrands = {}, showLabels = true, dataLive = false;
+var heads = [], objs = [], selected = [], hiddenHeads = {}, settingSel = {}, showLabels = true, dataLive = false;
 var renderer = null, scene = null, camera = null, controls = null, has3D = false;
 var shellF = null, shellB = null, shellBack = null, hoselMat = null;
 
@@ -191,6 +223,30 @@ var SNAPSHOT = [
 {name:'Titleist GT4',spin:'low',launch:'low',cg:'forward-low',forgiveness:'mid-low',spin_val:2,launch_val:1,cg_depth:1,cg_bias:3,forgiveness_val:2,notes:'430cc compact. Dual spin control. Most spin reduction in GT line.'}
 ];
 
+// Measured weight-setting CG moves from The Golf Lab ("How far does the CG move?").
+// mm = horizontal CG relative to face centre, + = toe. Listed toe to heel. stock = setting the head ships in.
+var WEIGHT_SETTINGS = [
+  {match:['callaway quantum max'],measured:'Callaway Quantum Max',weight:'10 g weight, two positions',stock:'Neutral',height:'31.4–31.7 mm',test:'202 g head · 10.6°',
+   pos:[{k:'Neutral',mm:-0.5},{k:'Draw',mm:-1.0}]},
+  {match:['ping g440 max'],measured:'PING G440 Max',weight:'29 g back weight, three positions',stock:'Neutral',height:'25.0–25.4 mm',test:'203.6 g head · 10.8°',
+   pos:[{k:'Fade',mm:0.0},{k:'Neutral',mm:-1.5},{k:'Draw',mm:-2.5}]},
+  {match:['taylormade qi4d'],measured:'TaylorMade Qi4D',weight:'9 g weights, four positions',stock:'Back',height:'26.3–27.4 mm',test:'202 g head · 11.3°',
+   note:'Forward and Back also move the CG face-to-back. That depth change isn\'t in this measurement, so only the heel-toe move is shown.',
+   pos:[{k:'Toe',mm:3.0},{k:'Forward',mm:2.5},{k:'Back',mm:2.0},{k:'Heel',mm:0.0}]},
+  {match:['titleist gts3','titleist gt3'],measured:'Titleist GTS3',weight:'8 g track weight, five positions',stock:'Neutral',height:'28.2 mm',test:'202.9 g head · 9.8°',
+   pos:[{k:'T2',mm:2.5},{k:'T1',mm:1.5},{k:'Neutral',mm:-0.5},{k:'H1',mm:-2.5},{k:'H2',mm:-3.5}]}
+];
+var MM_SCALE = 0.12; // scene units per mm: about 0.04 true size, drawn at 3x so a 0.5 mm move is still visible
+function settingsFor(name){
+  var n=String(name||'').toLowerCase().trim();
+  for(var i=0;i<WEIGHT_SETTINGS.length;i++){ if(WEIGHT_SETTINGS[i].match.indexOf(n)>-1) return WEIGHT_SETTINGS[i]; }
+  return null;
+}
+function posOf(ws,k){ for(var i=0;i<ws.pos.length;i++){ if(ws.pos[i].k===k) return ws.pos[i]; } return ws.pos[0]; }
+function stockMm(ws){ return posOf(ws,ws.stock).mm; }
+function shiftV(ws,k){ return -(posOf(ws,k).mm-stockMm(ws))*MM_SCALE; } // + toward heel in the scene
+function mmText(mm){ if(mm===0) return 'on face centre'; return Math.abs(mm).toFixed(1)+' mm '+(mm>0?'toe':'heel')+' of centre'; }
+
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined) e.textContent=text; return e; }
 function clamp15(n){ n=Number(n); if(!isFinite(n)) return null; return Math.min(5,Math.max(1,n)); }
@@ -215,9 +271,12 @@ function normalize(rows){
     out.push({name:r.name,brand:brand,model:modelOf(r.name),color:colorOf(brand),
       spin:r.spin,launch:r.launch,cg:r.cg,forgiveness:r.forgiveness,
       spin_val:clamp15(r.spin_val),launch_val:clamp15(r.launch_val),forgiveness_val:clamp15(r.forgiveness_val),
-      depth:d,bias:b,level:heightLevel(r.cg),notes:r.notes||''});
+      depth:d,bias:b,level:heightLevel(r.cg),notes:r.notes||'',ws:settingsFor(r.name)});
   });
   out.sort(function(a,b){ return a.name.localeCompare(b.name); });
+  // If the same measurement matches two names (e.g. GTS3 and GT3 both present), keep it on the first exact match only.
+  var used={}; out.forEach(function(h){ if(!h.ws) return; var key=h.ws.measured, exact=h.ws.match[0]===h.name.toLowerCase(); if(used[key]&&!exact){ h.ws=null; return; } if(used[key]&&exact){ used[key].ws=null; } used[key]=h; });
+  out.forEach(function(h){ if(h.ws && !settingSel[h.name]) settingSel[h.name]=h.ws.stock; });
   return out;
 }
 function loadHeads(){
@@ -387,7 +446,9 @@ function buildScene(){
     requestAnimationFrame(loop); controls.update();
     // Stack each group's labels along the camera's up direction so they stay readable from any angle
     camUp.set(0,1,0).applyQuaternion(camera.quaternion);
-    for(var n=0;n<objs.length;n++){ var o=objs[n]; o.lbl.position.copy(o.c).addScaledVector(camUp,0.3+o.i*0.185*(o.step||1)); }
+    for(var n=0;n<objs.length;n++){ var o=objs[n];
+      if(o.mover){ o.cur+=(o.tgt-o.cur)*0.16; if(Math.abs(o.tgt-o.cur)<0.0005) o.cur=o.tgt; o.mover.position.z=o.cur; o.c.z=o.c0z+o.cur; }
+      o.lbl.position.copy(o.c).addScaledVector(camUp,0.3+o.i*0.185*(o.step||1)); }
     renderer.render(scene,camera);
   })();
 
@@ -423,22 +484,33 @@ function buildDots(){
   objs.forEach(function(o){ scene.remove(o.g); }); objs=[];
   var groups={};
   heads.forEach(function(h){ var key=h.depth+'|'+h.bias+'|'+h.level; (groups[key]=groups[key]||[]).push(h); });
-  var dotGeo=new THREE.SphereGeometry(0.095,28,18), hitGeo=new THREE.SphereGeometry(0.17,10,8);
+  var dotGeo=new THREE.SphereGeometry(0.095,28,18), hitGeo=new THREE.SphereGeometry(0.17,10,8), ghostGeo=new THREE.SphereGeometry(0.045,14,10);
   Object.keys(groups).forEach(function(key){
     var list=groups[key], n=list.length, rad=n>1?0.1+0.035*n:0;
     list.forEach(function(h,i){
       var ang=2*Math.PI*i/n+Math.PI/4, u=uOf(h.depth)+rad*Math.cos(ang), v=vOf(h.bias)+rad*Math.sin(ang), y=hOf(h.level);
-      var p=W(u,v,y), fy=YO+soleY(u,v)+0.045, g=new THREE.Group();
+      var p=W(u,v,y), fy=YO+soleY(u,v)+0.045, g=new THREE.Group(), mover=new THREE.Group(); g.add(mover);
       var mat=new THREE.MeshStandardMaterial({color:h.color,emissive:h.color,emissiveIntensity:0.45,roughness:0.5,metalness:0,transparent:true,opacity:1});
-      var dot=new THREE.Mesh(dotGeo,mat); dot.position.copy(p); g.add(dot);
-      var hit=new THREE.Mesh(hitGeo,new THREE.MeshBasicMaterial({visible:false})); hit.position.copy(p); hit.userData={name:h.name}; g.add(hit);
+      var dot=new THREE.Mesh(dotGeo,mat); dot.position.copy(p); mover.add(dot);
+      var hit=new THREE.Mesh(hitGeo,new THREE.MeshBasicMaterial({visible:false})); hit.position.copy(p); hit.userData={name:h.name}; mover.add(hit);
       var ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone(),new THREE.Vector3(p.x,fy,p.z)]),new THREE.LineDashedMaterial({color:h.color,dashSize:0.06,gapSize:0.05,transparent:true,opacity:0.8}));
-      ln.computeLineDistances(); ln.renderOrder=2; g.add(ln);
+      ln.computeLineDistances(); ln.renderOrder=2; mover.add(ln);
       var foot=new THREE.Mesh(new THREE.CircleGeometry(0.06,20),new THREE.MeshBasicMaterial({color:h.color,transparent:true,opacity:0.7,side:THREE.DoubleSide,depthWrite:false}));
-      foot.rotation.x=-Math.PI/2; foot.position.set(p.x,fy,p.z); foot.renderOrder=2; g.add(foot);
-      var c=W(uOf(h.depth),vOf(h.bias),y), lbl=makeLabel(h.model,h.color,0.175);
+      foot.rotation.x=-Math.PI/2; foot.position.set(p.x,fy,p.z); foot.renderOrder=2; mover.add(foot);
+      var c=W(uOf(h.depth),vOf(h.bias),y), lbl=makeLabel(labelText(h),h.color,0.175);
       lbl.position.set(c.x,c.y+0.3+i*0.185,c.z); g.add(lbl);
-      scene.add(g); objs.push({h:h,g:g,dot:dot,hit:hit,ln:ln,foot:foot,lbl:lbl,mat:mat,c:c,i:i,lw:lbl.scale.x,lh:lbl.scale.y,step:1});
+      var o={h:h,g:g,dot:dot,hit:hit,ln:ln,foot:foot,lbl:lbl,mat:mat,c:c,c0z:c.z,i:i,lw:lbl.scale.x,lh:lbl.scale.y,step:1};
+      if(h.ws){
+        // Faint track through every setting this head can reach
+        var pts=[], track=new THREE.Group();
+        h.ws.pos.forEach(function(ps){ var q=p.clone(); q.z+=shiftV(h.ws,ps.k); pts.push(q);
+          var gd=new THREE.Mesh(ghostGeo,new THREE.MeshBasicMaterial({color:h.color,transparent:true,opacity:0.35,depthWrite:false})); gd.position.copy(q); track.add(gd); });
+        if(pts.length>1){ var tl=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:h.color,transparent:true,opacity:0.45})); track.add(tl); }
+        g.add(track);
+        o.mover=mover; o.track=track; o.tgt=shiftV(h.ws,settingSel[h.name]); o.cur=o.tgt;
+        mover.position.z=o.cur; o.c.z=o.c0z+o.cur;
+      }
+      scene.add(g); objs.push(o);
     });
   });
   refresh3D();
@@ -448,24 +520,66 @@ function refresh3D(){
   var any=selected.length>0;
   objs.forEach(function(o){
     var isSel=selected.indexOf(o.h.name)>-1, dim=any&&!isSel;
-    o.g.visible=!!activeBrands[o.h.brand]||isSel;
+    o.g.visible=!hiddenHeads[o.h.name]||isSel;
     o.mat.opacity=dim?0.16:1; o.mat.emissiveIntensity=dim?0.1:0.45; o.mat.depthWrite=!dim;
     o.dot.scale.setScalar(isSel?1.55:1);
-    o.ln.visible=!dim; o.foot.visible=!dim; o.lbl.visible=showLabels&&!dim;
+    o.ln.visible=!dim; o.foot.visible=!dim; o.lbl.visible=showLabels&&!dim; if(o.track) o.track.visible=!dim;
     var ls=isSel?1.5:1; o.lbl.scale.set(o.lw*ls,o.lh*ls,1); o.step=isSel?1.5:1;
   });
 }
 
 // ─── CONTROLS ────────────────────────────────────────────────────────────────
+function labelText(h){ return h.ws ? h.model+' · '+settingSel[h.name] : h.model; }
 function buildPills(){
   var box=document.getElementById('pills'); box.innerHTML='';
   var seen=[]; heads.forEach(function(h){ if(seen.indexOf(h.brand)<0) seen.push(h.brand); });
   seen.forEach(function(b){
-    if(activeBrands[b]===undefined) activeBrands[b]=true;
-    var btn=el('button','pill'+(activeBrands[b]?'':' off'),b); btn.style.borderColor=colorOf(b); btn.style.color=colorOf(b);
-    btn.setAttribute('aria-pressed',activeBrands[b]?'true':'false');
-    btn.addEventListener('click',function(){ activeBrands[b]=!activeBrands[b]; btn.classList.toggle('off',!activeBrands[b]); btn.setAttribute('aria-pressed',activeBrands[b]?'true':'false'); refresh3D(); });
-    box.appendChild(btn);
+    var row=el('div','hrow'), nm=el('div','brand-name',b); nm.style.color=colorOf(b); row.appendChild(nm);
+    heads.filter(function(h){ return h.brand===b; }).forEach(function(h){
+      var on=!hiddenHeads[h.name], btn=el('button','hchip'+(on?'':' off'));
+      var sw=el('b'); sw.style.background=h.color; btn.appendChild(sw); btn.appendChild(document.createTextNode(h.model));
+      if(h.ws){ var ic=el('i','ti ti-adjustments adj'); ic.setAttribute('aria-hidden','true'); btn.appendChild(ic); btn.title='Has weight settings'; }
+      btn.style.borderColor=h.color; btn.setAttribute('aria-pressed',on?'true':'false');
+      btn.addEventListener('click',function(){ hiddenHeads[h.name]=!hiddenHeads[h.name]; btn.classList.toggle('off',!!hiddenHeads[h.name]); btn.setAttribute('aria-pressed',hiddenHeads[h.name]?'false':'true'); refresh3D(); buildWeights(); });
+      row.appendChild(btn);
+    });
+    box.appendChild(row);
+  });
+}
+function setAll(show){ heads.forEach(function(h){ hiddenHeads[h.name]=!show; }); buildPills(); buildWeights(); refresh3D(); }
+function setSetting(h,k){
+  settingSel[h.name]=k;
+  objs.forEach(function(o){
+    if(o.h!==h) return;
+    o.tgt=shiftV(h.ws,k);
+    o.g.remove(o.lbl); o.lbl.material.map.dispose(); o.lbl.material.dispose();
+    o.lbl=makeLabel(labelText(h),h.color,0.175); o.lw=o.lbl.scale.x; o.lh=o.lbl.scale.y; o.g.add(o.lbl);
+  });
+  buildWeights(); buildCompare(); refresh3D();
+}
+function buildWeights(){
+  var box=document.getElementById('weights'), panel=document.getElementById('wpanel'); box.innerHTML='';
+  var adj=heads.filter(function(h){ return h.ws; });
+  panel.hidden=!adj.length; if(!adj.length) return;
+  adj.forEach(function(h){
+    var cur=settingSel[h.name], row=el('div','wrow'+(hiddenHeads[h.name]&&selected.indexOf(h.name)<0?' hid':''));
+    var nm=el('div','wname',h.model); nm.style.color=h.color; nm.appendChild(el('small','',h.brand+' · '+h.ws.weight));
+    row.appendChild(nm);
+    var seg=el('div','seg');
+    h.ws.pos.forEach(function(ps){
+      var on=ps.k===cur, b=el('button',on?'on':'',ps.k+(ps.k===h.ws.stock?' (stock)':''));
+      b.appendChild(el('span','',(ps.mm>0?'+':'')+ps.mm.toFixed(1)+' mm'));
+      if(on) b.style.background=h.color;
+      b.setAttribute('aria-pressed',on?'true':'false');
+      b.addEventListener('click',function(){ setSetting(h,ps.k); });
+      seg.appendChild(b);
+    });
+    row.appendChild(seg);
+    var p=posOf(h.ws,cur), d=p.mm-stockMm(h.ws);
+    var rd=el('div','wread','CG '+mmText(p.mm)+(d===0?' · stock setting':' · '+Math.abs(d).toFixed(1)+' mm toward the '+(d>0?'toe':'heel')+' vs stock')+'. ');
+    rd.appendChild(el('em','','Range '+(Math.max.apply(null,h.ws.pos.map(function(x){return x.mm;}))-Math.min.apply(null,h.ws.pos.map(function(x){return x.mm;}))).toFixed(1)+' mm. CG height '+h.ws.height+'.'+(h.ws.measured.toLowerCase()!==h.name.toLowerCase()?' Measured on a '+h.ws.measured+'.':'')+(h.ws.note?' '+h.ws.note:'')));
+    row.appendChild(rd);
+    box.appendChild(row);
   });
 }
 function bindControls(){
@@ -474,6 +588,8 @@ function bindControls(){
   spinBtn.addEventListener('click',function(){ if(!has3D) return; controls.autoRotate=!controls.autoRotate; spinBtn.textContent=controls.autoRotate?'Pause spin':'Resume spin'; });
   var lb=document.getElementById('lbls');
   lb.addEventListener('click',function(){ showLabels=!showLabels; lb.textContent=showLabels?'Hide labels':'Show labels'; refresh3D(); });
+  document.getElementById('allOn').addEventListener('click',function(){ setAll(true); });
+  document.getElementById('allOff').addEventListener('click',function(){ setAll(false); });
   var op=document.getElementById('op');
   op.addEventListener('input',function(){ setShell(Number(op.value)); });
 }
@@ -486,7 +602,7 @@ function toggleSelect(name){
   else if(selected.length>=MAX_COMPARE){ msg.textContent='Compare up to three heads. Remove one to add another.'; return; }
   else selected.push(name);
   if(has3D && selected.length){ controls.autoRotate=false; document.getElementById('spin').textContent='Resume spin'; }
-  buildChips(); buildCompare(); refresh3D();
+  buildChips(); buildCompare(); buildWeights(); refresh3D();
 }
 function buildChips(){
   var box=document.getElementById('chips'); box.innerHTML='';
@@ -524,6 +640,10 @@ function buildCompare(){
     ['CG height','From the CG label',function(h){ return [HEIGHT_NAMES[h.level],null]; }],
     ['Forgiveness','1 least, 5 most',function(h){ return [titleCase(h.forgiveness),h.forgiveness_val]; }]
   ];
+  if(list.some(function(h){ return h.ws; })){
+    rows.push(['Weight setting','Measured by The Golf Lab',function(h){ if(!h.ws) return ['No measured settings',null]; var p=posOf(h.ws,settingSel[h.name]); return [p.k+': CG '+mmText(p.mm),null]; }]);
+    rows.push(['Measured CG height','Above the sole',function(h){ return [h.ws?h.ws.height:'Not measured',null]; }]);
+  }
   rows.forEach(function(r){
     var lab=el('div','rowlabel',r[0]); lab.appendChild(el('small','',r[1])); grid.appendChild(lab);
     list.forEach(function(h){ var v=r[2](h); grid.appendChild(ratingCell(v[0],v[1],h.color,false)); });
@@ -538,8 +658,8 @@ bindControls();
 buildScene();
 loadHeads().then(function(res){
   heads=res.heads; dataLive=res.live;
-  setStatus(); buildPills(); buildChips(); buildCompare(); buildDots();
-  if(!dataLive) document.getElementById('foot').textContent='The live equipment database could not be reached, so this page is showing a snapshot saved on November 11, 2026. Head shape shown is a generic 460cc right-handed profile, not any one model.';
+  setStatus(); buildPills(); buildWeights(); buildChips(); buildCompare(); buildDots();
+  if(!dataLive) document.getElementById('foot').textContent='The live equipment database could not be reached, so this page is showing a snapshot saved on November 11, 2026. Weight setting shifts come from The Golf Lab\'s measurements. Head shape shown is a generic 460cc right-handed profile, not any one model.';
 });
 </script>
 </body>
