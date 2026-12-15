@@ -35,6 +35,27 @@
 .be-want{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13px;color:var(--text2);min-height:28px;cursor:pointer}
 .be-want input{width:18px;height:18px;accent-color:var(--cyan2)}
 
+.be-lm{padding:14px 0;border-bottom:1px solid var(--border2)}
+.be-lm-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.be-lm label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px}
+.be-lm select{width:100%;min-height:44px;border:1px solid var(--border2);border-radius:9px;background:var(--bg);color:var(--text);font:700 15px Inter,system-ui,sans-serif;padding:0 8px;cursor:pointer}
+.be-lm select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+
+.be-lm-v{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:15px;margin-bottom:4px}
+.be-lm-v b{font-weight:800;color:#008045}.be-lm-v b.off{color:#d6001c}
+
+/* launch check gauges */
+.be-ga{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
+.be-g1-h{display:flex;justify-content:space-between;gap:12px}
+.be-g1-h span{display:block;font-size:13px;color:var(--text2)}
+.be-g1-h b{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.be-you{text-align:right}.be-you b{color:#008045}.be-you.off b{color:#d6001c}
+.be-track{position:relative;height:12px;border-radius:6px;background:var(--bg4);margin:12px 0 10px}
+.be-zone{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--cyan)}
+.be-dot{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#008045;border:3px solid #fff;box-shadow:0 1px 5px rgba(13,48,35,.45)}
+.be-dot.off{background:#d6001c}
+.be-g1 p{font-size:14px;font-weight:600;color:#008045}.be-g1 p.off{color:#d6001c}
+
 /* stage */
 .be-stage{background:var(--stage);color:#fff;border-radius:16px;overflow:hidden}
 .be-stage-head{padding:22px 26px 0;display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
@@ -149,6 +170,7 @@
   .be-more .be-head-t{align-items:flex-start;gap:8px}
   .be-pic{height:230px}.be-pic img{max-height:205px}
   .be-acts{flex-wrap:wrap}
+  .be-ga{grid-template-columns:minmax(0,1fr)}
   .be-save{flex-wrap:wrap;padding:14px 18px}.be-save label{width:100%}.be-save input{max-width:none}
   .be-shaft-pic svg{height:20px}
   .be-shaft-n span{display:block;font-size:17px}.be-shaft-n b{margin-left:0;font-size:34px;vertical-align:0}

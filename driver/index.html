@@ -186,7 +186,8 @@ async function saveSession(f) {
   try {
     result = await db.from('sessions').insert({
       player_name:f.name, swing_speed:f.speed, grip:f.picks.grip||null, post:f.picks.post||null, shot_shape:f.picks.shape||null,
-      recommendations:JSON.stringify({engine:'build', heads:f.heads, shafts:f.shafts, picks:f.picks, unwanted:f.unwanted, target:f.target, headline:f.headline}),
+      attack_angle:f.lm.aa, launch_angle:f.lm.la, spin_rate:f.lm.sr,
+      recommendations:JSON.stringify({engine:'build', heads:f.heads, shafts:f.shafts, picks:f.picks, unwanted:f.unwanted, target:f.target, headline:f.headline, launch:f.launch}),
     });
   } catch(err) { result = {error:err}; }
   if(result.error) { toast('Could not save the fitting. Try again.','error'); return false; }
@@ -236,6 +237,7 @@ function sessionItem(s) {
   body.appendChild(dl);
   function block(label, text) { if(!text) return; var d=el('div','ses-rec'); d.appendChild(el('b',null,label)); d.appendChild(document.createTextNode(text)); body.appendChild(d); }
   block('Build', rec.headline);
+  block('Launch check', rec.launch);
   block('Heads recommended', (rec.heads||[]).join(', '));
   block('Shafts recommended', (rec.shafts||[]).join(', '));
   block('Fitting notes', s.notes);
@@ -252,6 +254,7 @@ function openSession(s, rec) {
   var who = s.player_name||'this player', axis = s.spin_axis===null||s.spin_axis===undefined ? null : parseFloat(s.spin_axis);
   var shape = axis===null ? s.shot_shape : axis<0 ? 'Draw' : axis>3 ? 'Fade' : null;
   var d = {name:s.player_name, speed:s.swing_speed, unwanted:rec.unwanted,
+    lm:{aa:s.attack_angle, la:s.launch_angle, sr:s.spin_rate},
     intro:'Loaded from '+who+'’s saved fitting. Anything you change stays here until you save it as a new one.'};
   if(rec.picks) d.picks = rec.picks;
   else d.values = {grip:s.grip, post:s.post, shape:shape, swayGap:s.sway_gap, pelvisSway:s.pelvis_sway, chestLift:s.chest_lift, clubHandGap:s.club_hand_gap, leadElbow:s.lead_elbow};
