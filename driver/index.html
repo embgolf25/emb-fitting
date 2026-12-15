@@ -195,6 +195,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14
 .toast.show{opacity:1}
 .toast.success{border-color:var(--teal2);color:var(--teal2)}
 .toast.error{border-color:var(--red);color:var(--red)}
+/* Six tabs need more room than tablets and phones have */
+@media(max-width:1180px){.logo-mark+div{display:none}.nav-btn{padding:8px 9px;white-space:nowrap}.header-right{white-space:nowrap}}
+@media(max-width:900px){.header{height:auto;flex-wrap:wrap;padding:8px 16px;gap:6px}.nav{order:3;width:100%;overflow-x:auto;scrollbar-width:none}.nav-btn{flex:none}}
 </style>
 <link rel="stylesheet" href="build-engine.css">
 </head>
