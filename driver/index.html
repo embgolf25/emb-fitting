@@ -196,6 +196,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14
 .toast.success{border-color:var(--teal2);color:var(--teal2)}
 .toast.error{border-color:var(--red);color:var(--red)}
 </style>
+<link rel="stylesheet" href="build-engine.css">
 </head>
 <body>
 <div class="app">
@@ -220,6 +221,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14
 </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="build-engine.js"></script>
 <script>
 var fittingState = {grip:'',post:'',leadGrip:''};
 var rulesDB = [], bioCorrelations = [], equipmentDB = {drivers:[],shafts:[]}, sessionsList = [];
@@ -371,6 +373,7 @@ function buildNav() {
     {id:'sessions',  icon:'ti-history',                label:'Sessions'},
     {id:'results',   icon:'ti-clipboard-list',         label:'Results'},
     {id:'shaftmap',  icon:'ti-chart-grid-dots',        label:'Shaft Map'},
+    {id:'build',     icon:'ti-tools',                   label:'Build'},
     {id:'admin',     icon:'ti-shield-lock',             label:'Admin'},
   ];
   pages.forEach(function(p) {
@@ -383,13 +386,29 @@ function buildNav() {
 }
 
 function showPage(page) {
+  if(page==='build' && currentPage==='fitting' && document.getElementById('f-ss')) saveFittingState();
   currentPage = page;
   buildNav();
   if(page==='fitting')       renderFitting();
   else if(page==='sessions') renderSessions();
   else if(page==='results')  renderResults();
   else if(page==='shaftmap') renderShaftMap();
+  else if(page==='build')    renderBuildEngine();
   else if(page==='admin')    { if(!adminUnlocked) renderAdminLock(); else renderAdmin(); }
+}
+
+// Build tab lives in build-engine.js / build-engine.css. Anything entered on the Fitting tab fills its checklist.
+function renderBuildEngine() {
+  document.getElementById('sidebar').innerHTML = '';
+  var f = fittingState, axis = parseFloat(f['f-axis']), shape = axisToShape(axis);
+  BuildEngine.mount(document.getElementById('content'), {
+    equipment: equipmentDB,
+    prefill: {
+      grip: f.grip, post: f.post, shape: shape==='Straight' ? '' : shape, speed: parseFloat(f['f-ss'])||0,
+      swayGap: f['bio-swayGap'], chestLift: f['bio-chestLift'], leadElbow: f['bio-leadElbow'],
+      clubHandGap: f['bio-clubHandGap'], pelvisSway: f['bio-pelvisSway']
+    }
+  });
 }
 
 // ─── LOAD DATA ────────────────────────────────────────────────────────────────
