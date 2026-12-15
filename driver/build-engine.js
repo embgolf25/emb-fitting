@@ -159,6 +159,7 @@ function compute(st) {
     out.rows.push(row);
   });
   ['handle','mid','tip'].forEach(function(k){ out.target[k]=clamp(out.target[k],1,5); });
+  out.fix=loftFix(st,out.target.loft); if(out.fix) out.target.loft=out.fix.loft;
   out.lowSpin=clamp(ls,0,1); out.lowSpinBase=ls0;
   // EMB rule table: under 85 mph → max forgiveness head + 50–55g shaft
   out.slow = st.speed<85;
@@ -249,6 +250,29 @@ function launchCheck(st) {
   return out;
 }
 
+// What one degree of loft is worth, all else equal. Fitted Dec 2026 to published Golf Laboratories swing-robot
+// tests (Golf Digest, 2026): 16 comparisons of the same head at the same speed in 2 to 4 lofts. Pooled fit
+// 0.71° launch (95% range 0.53–0.88) and 212 rpm (165–259); rounded here.
+var LAUNCH_PER_LOFT = 0.7, SPIN_PER_LOFT = 200, MAX_LOFT_FIX = 2, LOFT_RANGE = [8,12];
+// Predicts the player's numbers at the tour-built loft, then moves loft only far enough to reach the PING
+// window, without pushing the other number out of it. If no loft is entered, assumes they hit the built loft.
+function loftFix(st, built) {
+  var c=launchCheck(st), m=st.lm||{}; if(!c||(c.dLaunch===null&&c.dSpin===null)) return null;
+  var from=typeof m.lo==='number'?m.lo:built, d=built-from;
+  var dl=c.dLaunch===null?null:c.dLaunch+LAUNCH_PER_LOFT*d, ds=c.dSpin===null?null:c.dSpin+SPIN_PER_LOFT*d;
+  function need(v, ok, per) { return v===null||Math.abs(v)<ok?0:-(v-(v>0?ok:-ok))/per; }
+  function room(v, ok, per) { return v===null?[-99,99]:[(-ok-v)/per,(ok-v)/per]; }
+  var xl=need(dl,LAUNCH_OK,LAUNCH_PER_LOFT), xs=need(ds,SPIN_OK,SPIN_PER_LOFT), x, conflict=xl*xs<0;
+  if(conflict) x=0;
+  else if(xl&&xs) x=Math.abs(xl)>Math.abs(xs)?xl:xs;
+  else if(xl) { var a=room(ds,SPIN_OK,SPIN_PER_LOFT); x=clamp(xl,Math.min(0,a[0]),Math.max(0,a[1])); }
+  else { var b=room(dl,LAUNCH_OK,LAUNCH_PER_LOFT); x=clamp(xs,Math.min(0,b[0]),Math.max(0,b[1])); }
+  x=clamp(x,-MAX_LOFT_FIX,MAX_LOFT_FIX);
+  var loft=x?clamp(built+x,Math.min(LOFT_RANGE[0],built),Math.max(LOFT_RANGE[1],built)):built;
+  return {move:loft-built, loft:loft, from:from, known:typeof m.lo==='number', conflict:conflict,
+    launch:c.dLaunch===null?null:Math.round((m.la+LAUNCH_PER_LOFT*(loft-from))*10)/10, spin:c.dSpin===null?null:Math.round((m.sr+SPIN_PER_LOFT*(loft-from))/10)*10};
+}
+
 // Head target: low-spin heads rate spin 2 / depth 1 and standard heads 3 / 3 in the equipment
 // table, so the tour share sets where between them to aim. An unwanted shape is always corrected.
 function rankHeads(b, st) {
@@ -266,12 +290,12 @@ function rankHeads(b, st) {
   if(lc&&lc.tSpin!==null) {
     var over=lc.dSpin>0, gap='Spin is '+Math.abs(lc.dSpin)+' rpm '+(over?'over':'under')+' the PING optimal';
     if(b.slow) notes.push(gap+', but forgiveness still comes first at this speed.');
-    else if(fighting&&shape==='Draw') notes.push(over?gap+', and the low-spin heads that fix the draw help with that too.':gap+', but fixing the draw comes first. Add loft for spin.');
+    else if(fighting&&shape==='Draw') notes.push(over?gap+', and the low-spin heads that fix the draw help with that too.':gap+', but fixing the draw comes first.');
     else if(fighting) { tSpin=lc.tSpin; notes.push(gap+', so '+(over?'lower':'higher')+'-spin options move up among the heads that fix the fade.'); }
     else { tSpin=lc.tSpin; tDepth=clamp(2*tSpin-3,1,5); split=false; why=over&&!anyLow?gap+', but no low-spin head in the equipment list is rated for '+st.speed+' mph, so these are standard heads.':gap+', so '+(over?'low-spin, forward-CG':'higher-spin, deeper-CG')+' heads move up.'; }
   }
   if(tLaunch!==null&&split) { split=false; why='Tour players on this build split about evenly between low-spin and standard heads.'; }
-  if(tLaunch!==null) notes.push('Launch is '+Math.abs(lc.dLaunch)+'° '+(lc.dLaunch<0?'low, so higher-launching heads move up. More loft helps too.':'high, so lower-launching heads move up. Less loft helps too.'));
+  if(tLaunch!==null) notes.push('Launch is '+Math.abs(lc.dLaunch)+'° '+(lc.dLaunch<0?'low, so higher-launching heads move up.':'high, so lower-launching heads move up.'));
   if(notes.length) why+=(why.charAt(why.length-1)==='.'?' ':'. ')+notes.join(' ');
   var chartOn=lc&&(lc.tSpin!==null||tLaunch!==null);
   var list=equip.drivers.filter(function(h){ return st.speed>=(num(h.swing_speed_min)||0); }).map(function(h){
@@ -487,10 +511,19 @@ function renderList(box) {
 var LM = [
   {id:'aa', label:'Attack angle', min:-6, max:6, step:0.5, unit:'°', sign:true},
   {id:'la', label:'Launch', min:6, max:20, step:0.5, unit:'°'},
-  {id:'sr', label:'Spin', min:1500, max:4500, step:250, unit:' rpm'}
+  {id:'sr', label:'Spin', min:1500, max:4500, step:250, unit:' rpm'},
+  {id:'lo', label:'Loft they hit', min:7, max:13, step:0.5, unit:'°'}
 ];
 // Two gauges: where the player sits against the optimal window from the PING chart.
-function renderLaunch(box) {
+function loftText(f) {
+  if(!f) return '';
+  var exp=[f.launch!==null?f.launch+'° launch':'',f.spin!==null?f.spin+' rpm':''].filter(Boolean).join(' and '), at=f.loft.toFixed(2)+'°';
+  var t=f.conflict?'Launch and spin need opposite loft changes, so loft stays at '+at+'. Look at strike and attack angle first.'
+    :Math.abs(f.move)<0.05?'Loft stays at '+at+'.':'Loft moves '+signed(f.move,2)+'° to '+at+'.';
+  if(!f.conflict||f.known) t+=' From loft alone, expect about '+exp+' there.';
+  return t+(f.known?'':' This assumes they hit a '+f.from.toFixed(2)+'° driver, so add the loft they hit for a better number.');
+}
+function renderLaunch(box, fix) {
   var c=launchCheck(state), m=state.lm, vd=root.querySelector('.be-lm-v'); box.textContent=''; vd.textContent='';
   if(c) [['Launch',c.dLaunch,LAUNCH_OK,'°'],['Spin',c.dSpin,SPIN_OK,' rpm']].forEach(function(x){
     if(x[1]===null) return; var off=Math.abs(x[1])>=x[2];
@@ -501,17 +534,19 @@ function renderLaunch(box) {
   if(!c) { secHead(box,'Launch check','Add an attack angle to compare with the PING chart.'); return; }
   secHead(box,'Launch check','Optimal for '+Math.round(c.ball)+' mph ball speed at '+(m.aa>0?'+':m.aa<0?'−':'')+Math.abs(m.aa)+'° attack angle, from the PING chart.');
   var g=el('div','be-ga');
-  [{n:'Launch',o:c.launch,v:m.la,d:c.dLaunch,ok:LAUNCH_OK,span:6,u:'°',lo:'More loft helps',hi:'Less loft helps'},
-   {n:'Spin',o:c.spin,v:m.sr,d:c.dSpin,ok:SPIN_OK,span:1500,u:' rpm',lo:'Higher-spin heads help',hi:'Low-spin heads help'}].forEach(function(x){
+  [{n:'Launch',o:c.launch,v:m.la,d:c.dLaunch,ok:LAUNCH_OK,span:6,u:'°'},
+   {n:'Spin',o:c.spin,v:m.sr,d:c.dSpin,ok:SPIN_OK,span:1500,u:' rpm'}].forEach(function(x){
     var has=typeof x.v==='number', off=has&&Math.abs(x.d)>=x.ok, w=el('div','be-g1'), h=el('div','be-g1-h'), tr=el('div','be-track'), z=el('i','be-zone');
     var a=el('div'); a.appendChild(el('span',null,'Optimal '+x.n.toLowerCase())); a.appendChild(el('b',null,x.o+x.u)); h.appendChild(a);
     if(has) { var y=el('div','be-you'+(off?' off':'')); y.appendChild(el('span',null,'Player')); y.appendChild(el('b',null,x.v+x.u)); h.appendChild(y); }
     z.style.left=(50-50*x.ok/x.span)+'%'; z.style.width=(100*x.ok/x.span)+'%'; tr.appendChild(z);
     if(has) { var dot=el('i','be-dot'+(off?' off':'')); dot.style.left=clamp(50+50*x.d/x.span,1,99)+'%'; tr.appendChild(dot); }
     w.appendChild(h); w.appendChild(tr);
-    w.appendChild(el('p',off?'off':null,!has?'Pick the player’s '+x.n.toLowerCase()+' to compare.':off?Math.abs(x.d)+x.u+(x.d>0?' too high. '+x.hi:' too low. '+x.lo)+'.':'In the window.')); g.appendChild(w);
+    w.appendChild(el('p',off?'off':null,!has?'Pick the player’s '+x.n.toLowerCase()+' to compare.':off?Math.abs(x.d)+x.u+(x.d>0?' too high.':' too low.'):'In the window.')); g.appendChild(w);
   });
   box.appendChild(g);
+  if(fix) { var lt=el('div','be-loft'), b1=el('b',null,fix.loft.toFixed(2)+'°'), tx=el('p',null,loftText(fix)); lt.appendChild(b1); lt.appendChild(tx); box.appendChild(lt); }
+  if(fix) box.appendChild(el('p','be-note','One degree of loft is worth about 0.7° of launch and 200 rpm, from swing-robot tests of the same head in different lofts. Moves stop at 2°.'));
 }
 
 function renderBuild() {
@@ -535,7 +570,7 @@ function renderBuild() {
   nums2.textContent=''; [].forEach.call(nums.children,function(c){ nums2.appendChild(c.cloneNode(true)); });
   var h1=rankHeads(b,state).top[0], s1=rankShafts(b,state)[0];
   $('.be-go-t').textContent=h1&&s1?'Best match: '+h1.name+' with '+s1.model+' '+s1.flex:'';
-  renderLaunch($('.be-launch'));
+  renderLaunch($('.be-launch'),b.fix);
   var svg=$('.be-svg');
   svg.setAttribute('aria-label','Driver bending under load. Handle '+b.target.handle.toFixed(1)+', mid '+b.target.mid.toFixed(1)+', tip '+b.target.tip.toFixed(1)+' out of 5.');
   animateClub(svg,{loft:b.target.loft,handle:b.target.handle,mid:b.target.mid,tip:b.target.tip},b.base);
@@ -631,8 +666,9 @@ function pickText() {
 }
 
 function renderPulls(box, b) {
-  secHead(box,'What moved the numbers', b.rows.length?'Each pick adds its pull to the tour average, and they stack. Bigger groups pull harder; overlapping groups are toned down so nothing is counted twice at full strength.':'Check a category and its effect on each spec shows up here.');
-  if(!b.rows.length) return;
+  var lfix=b.fix&&Math.abs(b.fix.move)>0.004;
+  secHead(box,'What moved the numbers', b.rows.length||lfix?'Each pick adds its pull to the tour average, and they stack. Bigger groups pull harder; overlapping groups are toned down so nothing is counted twice at full strength.':'Check a category and its effect on each spec shows up here.');
+  if(!b.rows.length&&!lfix) return;
   var wrap=el('div','be-tablewrap'), t=el('table'), tr=el('tr'); wrap.tabIndex=0;
   tr.appendChild(el('th',null,'Category')); SPECS.forEach(function(s){ tr.appendChild(el('th',null,s.short||s.label)); });
   var th=el('thead'); th.appendChild(tr); t.appendChild(th); var tb=el('tbody');
@@ -648,6 +684,10 @@ function renderPulls(box, b) {
     });
     tb.appendChild(x);
   });
+  if(lfix) {
+    var lr=el('tr'); lr.appendChild(el('td',null,'Launch data'));
+    SPECS.forEach(function(s){ var on=s.id==='loft'; lr.appendChild(el('td',on?(b.fix.move>0?'up':'dn'):null,on?signed(b.fix.move,2)+'°':'0')); }); tb.appendChild(lr);
+  }
   if(b.ease<-0.004) {
     var sp=el('tr'); sp.appendChild(el('td',null,'Driver speed: '+state.speed+' mph'));
     SPECS.forEach(function(s){ var on=s.id==='handle'||s.id==='mid'||s.id==='tip'; sp.appendChild(el('td',on?'dn':null,on?signed(b.ease,2):'0')); }); tb.appendChild(sp);
@@ -660,7 +700,7 @@ function renderPulls(box, b) {
 function launchText() {
   var c=launchCheck(state), m=state.lm, p=[]; if(!c) return '';
   if(c.dLaunch!==null) p.push('launch '+m.la+'° (optimal '+c.launch+'°)'); if(c.dSpin!==null) p.push('spin '+m.sr+' rpm (optimal '+c.spin+')');
-  return 'Attack angle '+m.aa+'°'+(p.length?', '+p.join(', '):', optimal launch '+c.launch+'°, optimal spin '+c.spin+' rpm');
+  return 'Attack angle '+m.aa+'°'+(typeof m.lo==='number'?' with a '+m.lo+'° driver':'')+(p.length?', '+p.join(', '):', optimal launch '+c.launch+'°, optimal spin '+c.spin+' rpm');
 }
 function buildText() {
   var b=compute(state), L=['EMB build: '+headline(b)];
@@ -744,6 +784,6 @@ function mount(container, opts) {
   renderList(list); renderBuild();
 }
 
-return {mount:mount, load:load, _test:{compute:compute, rankShafts:rankShafts, rankHeads:rankHeads, launchCheck:launchCheck, pingOptimal:pingOptimal, bandOf:bandOf, CATS:CATS, DATA:BUILD_DATA, setEquip:function(e){equip=e;}}};
+return {mount:mount, load:load, _test:{compute:compute, rankShafts:rankShafts, rankHeads:rankHeads, launchCheck:launchCheck, loftFix:loftFix, loftText:loftText, pingOptimal:pingOptimal, bandOf:bandOf, CATS:CATS, DATA:BUILD_DATA, setEquip:function(e){equip=e;}}};
 })();
 if(typeof module!=='undefined') module.exports=BuildEngine;

@@ -36,7 +36,7 @@
 .be-want input{width:18px;height:18px;accent-color:var(--cyan2)}
 
 .be-lm{padding:14px 0;border-bottom:1px solid var(--border2)}
-.be-lm-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.be-lm-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .be-lm label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px}
 .be-lm select{width:100%;min-height:44px;border:1px solid var(--border2);border-radius:9px;background:var(--bg);color:var(--text);font:700 15px Inter,system-ui,sans-serif;padding:0 8px;cursor:pointer}
 .be-lm select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
@@ -55,6 +55,10 @@
 .be-dot{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#008045;border:3px solid #fff;box-shadow:0 1px 5px rgba(13,48,35,.45)}
 .be-dot.off{background:#d6001c}
 .be-g1 p{font-size:14px;font-weight:600;color:#008045}.be-g1 p.off{color:#d6001c}
+
+.be-loft{display:flex;align-items:center;gap:18px;background:var(--bg3);border-radius:14px;padding:14px 20px;margin:20px 0 10px}
+.be-loft b{flex:none;font-size:32px;font-weight:800;letter-spacing:-.02em;color:#0a55e0;font-variant-numeric:tabular-nums}
+.be-loft p{font-size:15px;line-height:1.5}
 
 /* stage */
 .be-stage{background:var(--stage);color:#fff;border-radius:16px;overflow:hidden}
