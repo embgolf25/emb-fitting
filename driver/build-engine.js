@@ -111,7 +111,7 @@ function profileName(h, m, t) {
 
 // ─── STATE ───────────────────────────────────────────────────────────────────
 var state = {picks:{}, speed:110, unwanted:false};
-var lastPrefill = {}, root = null, equip = {drivers:[],shafts:[]}, shownBend = null, raf = 0, prefilled = 0, introText = '';
+var root = null, equip = {drivers:[],shafts:[]}, shownBend = null, raf = 0, introText = '', onSave = null, playerName = '', savedKey = '';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function el(tag, cls, text) { var e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined&&text!==null) e.textContent=text; return e; }
@@ -417,6 +417,7 @@ function renderList(box) {
 
 function renderBuild() {
   if(!root) return;
+  saveLabel();
   var b=compute(state), n=b.rows.length, $=function(c){return root.querySelector(c);};
   $('.be-stage-title').textContent=headline(b);
   $('.be-count').textContent=n+' of '+CATS.length+' checked';
@@ -493,7 +494,7 @@ function renderShafts(box, b) {
   secHead(box,'Shafts to test','Ranked by how closely each one matches the shaft profiles tour players actually use. A shaft can sit up to one flex from what the speed calls for if its profile makes up the difference.');
   if(!equip.shafts.length) return noEquip(box);
   var list=rankShafts(b,state), ol=el('ol','be-shafts');
-  if(!list.length) { box.appendChild(el('div','be-note','No rated shafts near '+b.flexes.join(' or ')+' flex. Move the speed slider or add ratings in Admin.')); return; }
+  if(!list.length) { box.appendChild(el('div','be-note','No rated shafts near '+b.flexes.join(' or ')+' flex. Move the speed slider or add shaft ratings in the equipment database.')); return; }
   list.forEach(function(x,i){
     var li=el('li','be-shaft'), top=el('div','be-shaft-hd'), nm=el('div');
     top.appendChild(el('div','be-rank',i+1));
@@ -519,7 +520,7 @@ function renderShafts(box, b) {
 // Two views share the tab: the checklist with the live build, and the full-width results.
 function showView(results) {
   root.classList.toggle('results',results);
-  root.querySelector('.be-top h2').textContent=results?'Recommended equipment':'Build engine';
+  root.querySelector('.be-top h2').textContent=results?'Recommended equipment':'Driver fitting';
   root.querySelector('.be-top p').textContent=results?pickText():introText;
   window.scrollTo(0,0); var m=document.querySelector('.main'); if(m) m.scrollTop=0;
   var h=root.querySelector('.be-top h2'); h.tabIndex=-1; h.focus({preventScroll:true});
@@ -565,24 +566,48 @@ function buildText() {
   return L.join('\n');
 }
 
-// Values typed on the Fitting tab fill the checklist. A value only re-applies when it changes
-// there, so picks made here aren't overwritten on every visit.
-function applyPrefill(p) {
-  prefilled=0; if(!p) return;
+// Fills the checklist from a saved fitting: either the exact picks, or the measurements older sessions stored.
+function load(d) {
+  state.picks={}; state.unwanted=!!d.unwanted; playerName=d.name||''; savedKey='';
   CATS.forEach(function(c){
-    var v=p[c.id]; if(v===undefined||v===null||v==='') return;
-    var pick=c.cuts?(num(v)===null?null:bandOf(c,num(v))):v;
-    if(!pick||!BUILD_DATA.groups[c.id][pick]||lastPrefill[c.id]===v) return;
-    lastPrefill[c.id]=v; state.picks[c.id]=pick; prefilled++;
+    var v=(d.picks||d.values||{})[c.id]; if(v===undefined||v===null||v==='') return;
+    var pick=d.picks||!c.cuts?v:(num(v)===null?null:bandOf(c,num(v)));
+    if(pick&&BUILD_DATA.groups[c.id][pick]) state.picks[c.id]=pick;
   });
-  if(p.speed>0&&lastPrefill.speed!==p.speed) { lastPrefill.speed=p.speed; state.speed=Math.max(70,Math.min(135,Math.round(p.speed))); prefilled++; }
+  state.speed=num(d.speed)>0?Math.max(70,Math.min(135,Math.round(num(d.speed)))):110;
+  introText=d.intro||'';
+}
+function snapshot() {
+  var b=compute(state), t={}; SPECS.forEach(function(s){ t[s.id]=Math.round(b.target[s.id]*100)/100; });
+  return {name:playerName.trim(), speed:state.speed, picks:Object.assign({},state.picks), unwanted:state.unwanted, headline:headline(b), target:t,
+    heads:rankHeads(b,state).top.map(function(h){return h.name;}), shafts:rankShafts(b,state).map(function(x){return x.model+' '+x.weight+'g '+x.flex;})};
+}
+// One name box and a button. Saving the same build twice is blocked until something changes.
+function saveBar() {
+  var f=el('form','be-save'), l=el('label',null,'Player name'), i=document.createElement('input'), b=el('button','be-go-b','Save fitting');
+  i.id='be-name'; i.type='text'; i.autocomplete='off'; i.maxLength=80; i.value=playerName; l.htmlFor=i.id; b.type='submit';
+  i.addEventListener('input',function(){ playerName=i.value; saveLabel(); });
+  f.addEventListener('submit',function(e){
+    e.preventDefault(); if(b.disabled) return;
+    if(!playerName.trim()) { i.focus(); i.setAttribute('aria-invalid','true'); return; }
+    var key=saveKey(); b.disabled=true; b.textContent='Saving';
+    Promise.resolve(onSave(snapshot())).then(function(ok){ if(ok) savedKey=key; saveLabel(); },function(){ saveLabel(); });
+  });
+  f.appendChild(l); f.appendChild(i); f.appendChild(b); return f;
+}
+function saveKey() { return JSON.stringify([playerName.trim(),state]); }
+function saveLabel() {
+  var b=root&&root.querySelector('.be-save button'); if(!b) return;
+  if(playerName.trim()) root.querySelector('#be-name').removeAttribute('aria-invalid');
+  var same=savedKey&&savedKey===saveKey(); b.disabled=!!same; b.textContent=same?'Saved':'Save fitting';
 }
 
+var START_TEXT='Check where the player falls in each category. The build updates as you go.';
 function mount(container, opts) {
-  equip=opts.equipment||equip; applyPrefill(opts.prefill); shownBend=null;
+  equip=opts.equipment||equip; onSave=opts.onSave||null; shownBend=null;
   container.textContent=''; root=el('div','be');
-  var top=el('div','be-top'), tt=el('div'); tt.appendChild(el('h2',null,'Build engine'));
-  introText=prefilled?'Filled in from the Fitting tab. Change anything and the build follows.':'Check where the player falls in each category. The build updates as you go.';
+  var top=el('div','be-top'), tt=el('div'); tt.appendChild(el('h2',null,'Driver fitting'));
+  introText=introText||START_TEXT;
   tt.appendChild(el('p',null,introText));
   top.appendChild(tt);
   var acts=el('div','be-acts'), copy=el('button','be-btn','Copy build'), clear=el('button','be-btn be-only-list','Start over'), back=el('button','be-btn be-back','Back to the checklist');
@@ -593,7 +618,7 @@ function mount(container, opts) {
     try { navigator.clipboard.writeText(buildText()).then(function(){done('Copied');},function(){done('Copy blocked');}); } catch(e){ done('Copy blocked'); }
   });
   var list=el('div','be-list');
-  clear.addEventListener('click',function(){ state.picks={}; state.unwanted=false; renderList(list); renderBuild(); });
+  clear.addEventListener('click',function(){ load({}); introText=START_TEXT; root.querySelector('.be-top p').textContent=introText; var i=root.querySelector('#be-name'); if(i) i.value=''; renderList(list); renderBuild(); });
   acts.appendChild(back); acts.appendChild(copy); acts.appendChild(clear); top.appendChild(acts); root.appendChild(top);
   var cols=el('div','be-cols'), right=el('div'), stage=el('div','be-stage'), sh=el('div','be-stage-head');
   var title=el('div','be-stage-title'); title.setAttribute('aria-live','polite');
@@ -603,7 +628,7 @@ function mount(container, opts) {
   var go=el('div','be-go'); go.appendChild(el('div','be-go-t')); go.appendChild(goBtn()); stage.appendChild(go); right.appendChild(stage);
   right.appendChild(el('div','be-rule'));
   right.appendChild(el('section','be-sec be-pulls'));
-  var res=el('div','be-res'), sum=el('div','be-sum'); sum.appendChild(el('div','be-stage-title be-sum-title')); sum.appendChild(el('div','be-nums')); res.appendChild(sum);
+  var res=el('div','be-res'), sum=el('div','be-sum'); sum.appendChild(el('div','be-stage-title be-sum-title')); sum.appendChild(el('div','be-nums')); if(onSave) sum.appendChild(saveBar()); res.appendChild(sum);
   res.appendChild(el('div','be-rule')); res.appendChild(el('section','be-sec be-heads-sec')); res.appendChild(el('section','be-sec be-shafts-sec'));
   right.appendChild(el('p','be-foot','Built from tour averages on the Equipment Comparison sheet. Length has the least data behind it. Stiffness runs 1 soft to 5 stiffest, read as X flex, with one flex counted as about one point. The handle, mid and tip numbers are an average; the shaft list uses real tour profiles. The bend in the drawing is exaggerated. Use the build as a starting point and let ball flight decide.'));
   cols.appendChild(list); cols.appendChild(right); root.appendChild(cols); root.appendChild(res);
@@ -611,6 +636,6 @@ function mount(container, opts) {
   renderList(list); renderBuild();
 }
 
-return {mount:mount, _test:{compute:compute, rankShafts:rankShafts, rankHeads:rankHeads, bandOf:bandOf, CATS:CATS, DATA:BUILD_DATA, setEquip:function(e){equip=e;}}};
+return {mount:mount, load:load, _test:{compute:compute, rankShafts:rankShafts, rankHeads:rankHeads, bandOf:bandOf, CATS:CATS, DATA:BUILD_DATA, setEquip:function(e){equip=e;}}};
 })();
 if(typeof module!=='undefined') module.exports=BuildEngine;

@@ -60,6 +60,12 @@
 .be .be-back{background:var(--ink);border-color:var(--ink);color:#fff}
 .be .be-back:hover{background:var(--stage2);color:#fff}
 
+.be-save{display:flex;align-items:center;gap:12px;padding:16px 26px;background:var(--stage2)}
+.be-save label{font-size:14px;color:#e4f1e8}
+.be-save input{flex:1;max-width:340px;min-height:48px;border:2px solid transparent;border-radius:10px;background:#fff;color:#17261d;font:600 16px Inter,system-ui,sans-serif;padding:0 14px}
+.be-save input[aria-invalid]{border-color:#ff8a80}
+.be-go-b:disabled{background:#8fb39f;cursor:default}
+
 /* two views */
 .be-res,.be-back{display:none}
 .be.results .be-cols,.be.results .be-only-list{display:none}
@@ -143,6 +149,7 @@
   .be-more .be-head-t{align-items:flex-start;gap:8px}
   .be-pic{height:230px}.be-pic img{max-height:205px}
   .be-acts{flex-wrap:wrap}
+  .be-save{flex-wrap:wrap;padding:14px 18px}.be-save label{width:100%}.be-save input{max-width:none}
   .be-shaft-pic svg{height:20px}
   .be-shaft-n span{display:block;font-size:17px}.be-shaft-n b{margin-left:0;font-size:34px;vertical-align:0}
   .be-shaft-n small{font-size:12px}}
