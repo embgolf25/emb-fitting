@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shaft Map | EMB Golf</title>
+<meta name="description" content="Driver shafts scored against the nine grip and post profiles, live-adjusted for sway, shot shape and swing speed.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--bg2:#f8fbf9;--bg3:#f0f7f2;--bg4:#e4f1e8;
+  --border:#e1ece5;--border2:#cfe2d6;
+  --text:#17261d;--text2:#4b6556;--text3:#7f978a;
+  --cyan:#4cb87a;--cyan2:#23794a;--cyan3:#2f8f58;--teal:#6cc993;
+  --amber-bg:#fdf3dc;--amber-border:#ecd08f;--amber-text:#6b4a06;
+  --red:#d64550;
+  --radius:10px;--radius2:14px;
+  --font:'Inter',system-ui,sans-serif;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;min-height:100vh}
+a{color:var(--cyan2)}
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.logo-mark{width:32px;height:32px;background:linear-gradient(135deg,var(--cyan) 0%,var(--teal) 100%);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#0f2a1a;letter-spacing:-0.5px}
+.logo-text{font-size:16px;font-weight:700;letter-spacing:0.02em;color:var(--text)}
+.logo-sub{font-size:10px;color:var(--text3);letter-spacing:0.15em;text-transform:uppercase;margin-top:1px}
+.top-links{display:flex;gap:4px}
+.top-links a{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;color:var(--text2);text-decoration:none}
+.top-links a:hover{background:var(--bg3);color:var(--text)}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 28px 56px}
+h1{font-size:26px;font-weight:700;letter-spacing:-0.01em;margin-bottom:8px}
+.lede{color:var(--text2);max-width:720px;margin-bottom:24px}
+.chip{font-family:var(--font);font-size:13px;font-weight:500;color:var(--text2);background:var(--bg3);border:1px solid var(--border2);border-radius:20px;padding:7px 16px;min-height:36px;cursor:pointer}
+.chip:hover{border-color:var(--cyan3);color:var(--text)}
+.chip.selected{background:rgba(76,184,122,0.1);border-color:var(--cyan3);color:var(--cyan2);font-weight:600}
+select{font-family:var(--font);max-width:100%}
+@media(max-width:640px){.header{padding:0 16px}.wrap{padding:20px 16px 48px}.top-links a span{display:none}}
+</style>
+</head>
+<body>
+<header class="header">
+  <a class="logo" href="../">
+    <div class="logo-mark">EMB</div>
+    <div>
+      <div class="logo-text">EMB Golf</div>
+      <div class="logo-sub">Fitter Resources</div>
+    </div>
+  </a>
+  <nav class="top-links">
+    <a href="../"><i class="ti ti-layout-grid"></i><span>Hub</span></a>
+    <a href="../irons/"><i class="ti ti-golf"></i><span>Iron fitting</span></a>
+    <a href="../driver/"><i class="ti ti-adjustments-horizontal"></i><span>Driver fitting</span></a>
+  </nav>
+</header>
+<main class="wrap">
+  <h1>Shaft map</h1>
+  <p class="lede">Every rated driver shaft scored against the nine grip and post profiles. Adjust the swing and speed controls and the rankings shift as you go.</p>
+  <div id="content">Loading shafts</div>
+</main>
+<script>
+var SUPABASE_URL = 'https://dfsuklaobtdpfkorqluq.supabase.co';
+var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmc3VrbGFvYnRkcGZrb3JxbHVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0ODA5MTcsImV4cCI6MjA5NzA1NjkxN30.Z9MtgZr0asFMXdnMx65OCQn1tNCeRfaJnz6U0Qy1gEw';
+var equipmentDB = {shafts:[]};
+var GRIP_POST_PROFILES = {
+  'On Top|Center':  {weight:67.5,tip:4.50,mid:4.00,handle:4.25,loft:9.75, n:5, notes:'Rory, Koepka, Berger, Oosthuizen pattern. Stiff tip and handle, moderate weight.'},
+  'On Top|Front':   {weight:76.1,tip:3.75,mid:3.67,handle:3.33,loft:8.94, n:4, notes:'Scottie, Burns, Finau, Lowry pattern. Heaviest shaft weight of any combination. All faders.'},
+  'On Top|Rear':    {weight:66.3,tip:5.00,mid:4.00,handle:5.00,loft:8.83, n:3, notes:'Spieth, Koepka, Woodland pattern. Maximum tip AND handle stiffness.'},
+  'Under|Center':   {weight:68.4,tip:3.86,mid:4.00,handle:3.60,loft:9.56, n:8, notes:'Most common tour combination. Colin M, Xander, JT, Rahm, Cantlay, DJ, Adam Scott, Conners.'},
+  'Under|Front':    {weight:68.0,tip:2.00,mid:4.00,handle:3.00,loft:9.00, n:1, notes:'Hatton pattern. Softest tip of any combination. Firm mid, medium handle.'},
+  'Under|Rear':     {weight:69.5,tip:4.75,mid:3.50,handle:4.00,loft:10.50,n:4, notes:'Keegan, Harris English, Min Woo Lee, Niemann pattern. Stiff tip despite under grip.'},
+  'Side On|Front':  {weight:74.0,tip:4.00,mid:2.00,handle:2.00,loft:9.25, n:2, notes:'Hideki, Wyndham Clark pattern. Heavier shaft but very active mid and handle.'},
+  'Side On|Center': {weight:66.5,tip:4.00,mid:4.50,handle:4.50,loft:9.50, n:2, notes:'Justin Rose pattern. Firm mid and handle, moderate tip.'},
+  'Side On|Rear':   {weight:76.0,tip:5.00,mid:4.00,handle:3.00,loft:9.40, n:1, notes:'Max Homa pattern. Heavy with stiff tip but softer handle.'},
+};
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ─── SHAFT MAP ────────────────────────────────────────────────────────────────
+
+var shaftMapSpeed  = 100;     // 75–135 mph slider
+var shaftMapBand   = 'B';
+var shaftMapPelvis = 5.0;
+var shaftMapShape  = '';      // '' / 'Draw' / 'Fade' / 'Straight'
+var shaftMapProfile = 'ALL'; // 'ALL' or one of the 9 profile keys below
+
+var SHAFT_MAP_PROFILE_KEYS = [
+  'On Top|Front','On Top|Center','On Top|Rear',
+  'Side On|Front','Side On|Center','Side On|Rear',
+  'Under|Front','Under|Center','Under|Rear',
+];
+var SHAFT_MAP_PROFILE_SHORT = {
+  'On Top|Front':'P1','On Top|Center':'P2','On Top|Rear':'P3',
+  'Side On|Front':'P4','Side On|Center':'P5','Side On|Rear':'P6',
+  'Under|Front':'P7','Under|Center':'P8','Under|Rear':'P9',
+};
+
+function renderShaftMap() {
+  var content = document.getElementById('content');
+  content.innerHTML = '';
+
+  // ── Profile selector ──
+  var profileCard = el('div');
+  profileCard.style.cssText = 'background:var(--bg2);border:1px solid var(--border2);border-left:3px solid var(--cyan);border-radius:var(--radius2);padding:18px 20px;margin-bottom:24px';
+
+  var profileTop = el('div'); profileTop.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:10px';
+  var profileLbl = el('div',null,'Profile');
+  profileLbl.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--cyan);font-weight:700';
+  profileTop.appendChild(profileLbl);
+
+  var profileSelect = document.createElement('select');
+  profileSelect.id = 'sm-profile-select';
+  profileSelect.style.cssText = 'background:var(--bg3);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600;min-width:260px;cursor:pointer';
+
+  var allOpt = document.createElement('option');
+  allOpt.value = 'ALL';
+  allOpt.textContent = 'All Profiles (comparison grid)';
+  profileSelect.appendChild(allOpt);
+
+  SHAFT_MAP_PROFILE_KEYS.forEach(function(key){
+    var opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = SHAFT_MAP_PROFILE_SHORT[key]+' — '+key.replace('|',' / ');
+    profileSelect.appendChild(opt);
+  });
+  profileSelect.value = shaftMapProfile;
+  profileSelect.addEventListener('change', function(){
+    shaftMapProfile = this.value;
+    rescoreShaftMap();
+  });
+  profileTop.appendChild(profileSelect);
+  profileCard.appendChild(profileTop);
+
+  var profileSub = el('div');
+  profileSub.style.cssText = 'font-size:11px;color:var(--text3)';
+  profileSub.textContent = 'Select a single profile to see its ranked shaft list, or view all nine side-by-side.';
+  profileCard.appendChild(profileSub);
+
+  content.appendChild(profileCard);
+
+  // ── Bio controls ──
+  var bioBar = el('div');
+  bioBar.style.cssText = 'background:var(--bg2);border:1px solid var(--border2);border-left:3px solid var(--cyan);border-radius:var(--radius2);padding:18px 20px;margin-bottom:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start';
+
+  // Sway Band chips
+  var bandWrap = el('div');
+  var bandLbl = el('div',null,'Sway Band');
+  bandLbl.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--cyan);font-weight:700;margin-bottom:10px';
+  bandWrap.appendChild(bandLbl);
+  var bandChips = el('div'); bandChips.style.cssText='display:flex;gap:8px';
+  ['A','B','C'].forEach(function(band) {
+    var desc = band==='A'?'Large':band==='B'?'Neutral':'Stacked';
+    var btn = el('button','chip'+(shaftMapBand===band?' selected':''), band+' — '+desc);
+    btn.addEventListener('click', function(){
+      shaftMapBand = band;
+      updateShaftMapBandChips(bandChips);
+      document.getElementById('sm-band-sub').textContent = bandSubLabel(shaftMapBand);
+      rescoreShaftMap();
+    });
+    btn.dataset.band = band;
+    bandChips.appendChild(btn);
+  });
+  bandWrap.appendChild(bandChips);
+
+  var bandSub = el('div');
+  bandSub.id = 'sm-band-sub';
+  bandSub.style.cssText = 'font-size:11px;color:var(--text3);margin-top:8px';
+  bandSub.textContent = bandSubLabel(shaftMapBand);
+  bandWrap.appendChild(bandSub);
+  bioBar.appendChild(bandWrap);
+
+  // Pelvis Sway slider
+  var pelvisWrap = el('div'); pelvisWrap.style.cssText='min-width:200px;flex:1';
+  var pelvisTop = el('div'); pelvisTop.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px';
+  var pelvisLbl = el('div',null,'Pelvis Sway');
+  pelvisLbl.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--cyan);font-weight:700';
+  var pelvisVal = el('div',null, shaftMapPelvis.toFixed(1)+'"');
+  pelvisVal.id = 'sm-pelvis-val';
+  pelvisVal.style.cssText = 'font-size:16px;font-weight:700;color:var(--cyan2)';
+  pelvisTop.appendChild(pelvisLbl);
+  pelvisTop.appendChild(pelvisVal);
+  pelvisWrap.appendChild(pelvisTop);
+  var pelvisSlider = document.createElement('input');
+  pelvisSlider.type='range'; pelvisSlider.min='3'; pelvisSlider.max='8'; pelvisSlider.step='0.1';
+  pelvisSlider.value = shaftMapPelvis;
+  pelvisSlider.style.cssText = 'width:100%;accent-color:var(--cyan)';
+  var pelvisSub = el('div');
+  pelvisSub.id = 'sm-pelvis-sub';
+  pelvisSub.style.cssText = 'font-size:11px;color:var(--text3);margin-top:6px';
+  pelvisSub.textContent = pelvisSubLabel(shaftMapPelvis);
+  pelvisSlider.addEventListener('input', function(){
+    shaftMapPelvis = parseFloat(this.value);
+    document.getElementById('sm-pelvis-val').textContent = shaftMapPelvis.toFixed(1)+'"';
+    document.getElementById('sm-pelvis-sub').textContent = pelvisSubLabel(shaftMapPelvis);
+    rescoreShaftMap();
+  });
+  pelvisWrap.appendChild(pelvisSlider);
+  pelvisWrap.appendChild(pelvisSub);
+  bioBar.appendChild(pelvisWrap);
+
+  // Shot shape chips
+  var shapeWrap = el('div');
+  var shapeLbl = el('div',null,'Shot Shape');
+  shapeLbl.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--cyan);font-weight:700;margin-bottom:10px';
+  shapeWrap.appendChild(shapeLbl);
+  var shapeChips = el('div'); shapeChips.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+  var shapeSub = el('div');
+  shapeSub.id = 'sm-shape-sub';
+  shapeSub.style.cssText = 'font-size:11px;color:var(--text3);margin-top:8px';
+  shapeSub.textContent = shapeSubLabel(shaftMapShape);
+  ['Draw','Straight','Fade'].forEach(function(shape) {
+    var btn = el('button','chip'+(shaftMapShape===shape?' selected':''), shape);
+    btn.dataset.shape = shape;
+    btn.addEventListener('click', function(){
+      shaftMapShape = shaftMapShape===shape ? '' : shape;
+      shapeChips.querySelectorAll('.chip').forEach(function(c){
+        c.className = 'chip'+(c.dataset.shape===shaftMapShape?' selected':'');
+      });
+      document.getElementById('sm-shape-sub').textContent = shapeSubLabel(shaftMapShape);
+      rescoreShaftMap();
+    });
+    shapeChips.appendChild(btn);
+  });
+  shapeWrap.appendChild(shapeChips);
+  shapeWrap.appendChild(shapeSub);
+  bioBar.appendChild(shapeWrap);
+
+  content.appendChild(bioBar);
+
+  // ── Swing speed slider ──
+  var speedCard = el('div');
+  speedCard.style.cssText = 'background:var(--bg2);border:1px solid var(--border2);border-left:3px solid var(--cyan);border-radius:var(--radius2);padding:18px 20px;margin-bottom:24px';
+
+  var speedTop = el('div'); speedTop.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px';
+  var speedLbl = el('div',null,'Swing Speed');
+  speedLbl.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--cyan);font-weight:700';
+
+  var speedRight = el('div'); speedRight.style.cssText='display:flex;align-items:baseline;gap:6px';
+  var speedVal = el('div',null, shaftMapSpeed+' mph');
+  speedVal.id = 'sm-speed-val';
+  speedVal.style.cssText = 'font-size:22px;font-weight:800;color:var(--cyan2)';
+  var speedFlex = el('div');
+  speedFlex.id = 'sm-speed-flex';
+  speedFlex.style.cssText = 'font-size:12px;color:var(--text3);padding:3px 8px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px';
+  speedFlex.textContent = speedFlexLabel(shaftMapSpeed);
+  speedRight.appendChild(speedVal);
+  speedRight.appendChild(speedFlex);
+  speedTop.appendChild(speedLbl);
+  speedTop.appendChild(speedRight);
+  speedCard.appendChild(speedTop);
+
+  var speedSlider = document.createElement('input');
+  speedSlider.type='range'; speedSlider.min='75'; speedSlider.max='135'; speedSlider.step='1';
+  speedSlider.value = shaftMapSpeed;
+  speedSlider.style.cssText = 'width:100%;accent-color:var(--cyan)';
+
+  // Tick marks below slider
+  var speedTicks = el('div');
+  speedTicks.style.cssText = 'display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px;padding:0 2px';
+  ['75','80','85','90','95','100','105','110','115','120','125','130','135'].forEach(function(v){
+    var t = el('div',null,v); speedTicks.appendChild(t);
+  });
+
+  var speedSub = el('div');
+  speedSub.id = 'sm-speed-sub';
+  speedSub.style.cssText = 'font-size:11px;color:var(--text3);margin-top:10px';
+  speedSub.textContent = speedSubLabel(shaftMapSpeed);
+
+  speedSlider.addEventListener('input', function(){
+    shaftMapSpeed = parseInt(this.value);
+    document.getElementById('sm-speed-val').textContent  = shaftMapSpeed+' mph';
+    document.getElementById('sm-speed-flex').textContent = speedFlexLabel(shaftMapSpeed);
+    document.getElementById('sm-speed-sub').textContent  = speedSubLabel(shaftMapSpeed);
+    rescoreShaftMap();
+  });
+
+  speedCard.appendChild(speedSlider);
+  speedCard.appendChild(speedTicks);
+  speedCard.appendChild(speedSub);
+  content.appendChild(speedCard);
+
+  // ── Table container (rescored in place) ──
+  var tableContainer = el('div');
+  tableContainer.id = 'sm-table-container';
+  content.appendChild(tableContainer);
+
+  // ── Legend (grid view only) ──
+  var legendWrap = el('div');
+  legendWrap.id = 'sm-legend-wrap';
+  legendWrap.appendChild(buildShaftMapLegend());
+  content.appendChild(legendWrap);
+
+  // Initial render
+  rescoreShaftMap();
+}
+
+function speedToFlexes(mph) {
+  var f = [];
+  if(mph < 85)              f.push('R');
+  if(mph >= 75 && mph < 105) f.push('S');
+  if(mph >= 95 && mph < 120) f.push('X');
+  if(mph >= 110)            f.push('TX');
+  // Always include at least one flex
+  if(!f.length) f = ['S'];
+  return f;
+}
+
+function speedFlexLabel(mph) {
+  var f = speedToFlexes(mph);
+  return 'Valid flex: ' + f.join(' / ');
+}
+
+function speedSubLabel(mph) {
+  if(mph >= 125) return 'Elite tour speed — TX primary, X secondary';
+  if(mph >= 115) return 'High tour speed — TX and X both valid';
+  if(mph >= 110) return 'Strong player — TX enters range alongside X';
+  if(mph >= 105) return 'Better player speed — X primary, TX on the edge';
+  if(mph >= 100) return 'Mid-high speed — X and S both valid';
+  if(mph >= 95)  return 'Mid speed — S primary, X coming into range';
+  if(mph >= 90)  return 'Mid speed — S flex range';
+  if(mph >= 85)  return 'Moderate speed — S primary';
+  if(mph >= 80)  return 'Lower speed — R and S both valid';
+  return 'Slower swing — R flex';
+}
+
+function bandSubLabel(v) {
+  if(v==='A') return 'Large sway gap (≤ -8.5") — chest well behind pelvis, upward AoA. Stiffens handle target +0.4, reduces loft target -0.5°.';
+  if(v==='B') return 'Neutral sway gap (-8.5" to -6.4") — balanced attack angle. No shaft target adjustment.';
+  if(v==='C') return 'Stacked sway gap (≥ -6.4") — chest over pelvis, steeper AoA. Softens handle target -0.3, adds loft target +0.4°.';
+  return '';
+}
+
+function shapeSubLabel(v) {
+  if(v==='Draw')     return 'Drawers avg 68.8g — weight target -1.25g';
+  if(v==='Fade')     return 'Faders avg 71.3g — weight target +1.25g';
+  if(v==='Straight') return 'No weight adjustment';
+  return 'Select to apply weight adjustment';
+}
+
+function pelvisSubLabel(v) {
+  if(v >= 6.0) return 'High forward drive — softer tip';
+  if(v >= 4.5) return 'Normal range — no adjustment';
+  return 'Low drive — heavier shaft tendency';
+}
+
+function elbowSubLabel(v) {
+  if(v > 168) return 'Strong face closure — neutral head';
+  if(v >= 158) return 'Moderate closure — neutral head';
+  if(v >= 148) return 'Moderate face open — draw-bias consideration';
+  return 'Chicken wing — draw-bias priority';
+}
+
+function updateShaftMapBandChips(bandChips) {
+  bandChips.querySelectorAll('.chip').forEach(function(btn){
+    btn.className = 'chip'+(btn.dataset.band===shaftMapBand?' selected':'');
+  });
+}
+
+function getBioAdjustedTargets(profileKey) {
+  var p = GRIP_POST_PROFILES[profileKey];
+  if(!p) return null;
+  var weight = p.weight, tip = p.tip, mid = p.mid, handle = p.handle, loft = p.loft;
+
+  // Sway band adjustments
+  if(shaftMapBand==='A') { loft -= 0.5; handle = Math.min(5, handle+0.4); }
+  else if(shaftMapBand==='C') { loft += 0.4; handle = Math.max(1, handle-0.3); }
+
+  // Pelvis sway adjustments
+  if(shaftMapPelvis >= 6.0)      { tip = Math.max(1, tip-0.4); }
+  else if(shaftMapPelvis < 4.5)  { weight += 1.5; }
+
+  // Shot shape weight adjustment (based on tour data: faders 71.28g, drawers 68.81g)
+  if(shaftMapShape==='Draw')     { weight -= 1.25; }
+  else if(shaftMapShape==='Fade'){ weight += 1.25; }
+
+  return {weight:weight, tip:tip, mid:mid, handle:handle, loft:loft};
+}
+
+function rescoreShaftMap() {
+  var container = document.getElementById('sm-table-container');
+  if(!container) return;
+  container.innerHTML = '';
+
+  var validFlexes = speedToFlexes(shaftMapSpeed);
+
+  // Filter shafts for this speed range
+  var shafts = equipmentDB.shafts.filter(function(s) {
+    if(!s.tip_val || !s.mid_val || !s.handle_val) return false;
+    if(s.flex && !validFlexes.includes(s.flex)) return false;
+    return true;
+  });
+
+  if(!shafts.length) {
+    var noData = el('div',null,'No shafts found for this speed range. Try another speed, or check the shaft data.');
+    noData.style.cssText='color:var(--text3);font-size:13px;padding:40px 0';
+    container.appendChild(noData);
+    return;
+  }
+
+  var legendWrap = document.getElementById('sm-legend-wrap');
+
+  if(shaftMapProfile !== 'ALL') {
+    if(legendWrap) legendWrap.style.display = 'none';
+    renderShaftMapProfileList(container, shafts, shaftMapProfile);
+    return;
+  }
+  if(legendWrap) legendWrap.style.display = '';
+
+  var profiles = SHAFT_MAP_PROFILE_KEYS;
+  var groupBreaks = [3, 6];
+
+  // Score every shaft against bio-adjusted profile targets
+  var scored = shafts.map(function(s) {
+    var w  = parseFloat(s.weight)||0;
+    var t  = parseFloat(s.tip_val);
+    var m  = parseFloat(s.mid_val);
+    var h  = parseFloat(s.handle_val);
+    var tq = s.torque_val!==null ? parseFloat(s.torque_val) : null;
+    var profileScores = {};
+    profiles.forEach(function(key) {
+      var targets = getBioAdjustedTargets(key);  // ← uses live bio controls
+      var grip = key.split('|')[0];
+      var torqueMap = {'On Top':2,'Side On':3,'Under':4};
+      var targetTorque = torqueMap[grip]||null;
+      var score = Math.abs(w-targets.weight)*0.25 + Math.abs(t-targets.tip)*2.0 + Math.abs(m-targets.mid)*3.0 + Math.abs(h-targets.handle)*1.5;
+      if(targetTorque!==null && tq!==null) score += Math.abs(tq-targetTorque)*1.0;
+      profileScores[key] = Math.round(score*100)/100;
+    });
+    var bestScore = Math.min.apply(null, Object.values(profileScores));
+    return {shaft:s, scores:profileScores, bestScore:bestScore};
+  });
+
+  scored.sort(function(a,b){ return a.bestScore - b.bestScore; });
+  var top20 = scored.slice(0,20);
+
+  var profileMins = {};
+  profiles.forEach(function(key) {
+    profileMins[key] = Math.min.apply(null, top20.map(function(s){ return s.scores[key]; }));
+  });
+  var globalMax = Math.max.apply(null, top20.map(function(s){
+    return Math.max.apply(null, Object.values(s.scores));
+  }));
+
+  // Build table
+  var scrollWrap = el('div');
+  scrollWrap.style.cssText = 'overflow-x:auto;margin-bottom:32px';
+
+  var table = document.createElement('table');
+  table.style.cssText = 'border-collapse:collapse;min-width:900px;width:100%;font-size:11px';
+
+  var thead = document.createElement('thead');
+  var headerRow = document.createElement('tr');
+
+  var thName = el('th',null,'Shaft');
+  thName.style.cssText = 'text-align:left;padding:10px 12px;font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;border-bottom:2px solid var(--border2);white-space:nowrap;min-width:180px;position:sticky;left:0;background:var(--bg);z-index:2';
+  headerRow.appendChild(thName);
+  var thFlex = el('th',null,'Flex');
+  thFlex.style.cssText = 'text-align:center;padding:10px 8px;font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;border-bottom:2px solid var(--border2);white-space:nowrap';
+  headerRow.appendChild(thFlex);
+  var thWt = el('th',null,'Wt');
+  thWt.style.cssText = 'text-align:center;padding:10px 8px;font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;border-bottom:2px solid var(--border2);white-space:nowrap';
+  headerRow.appendChild(thWt);
+
+  var profileShort = {
+    'On Top|Front':'P1','On Top|Center':'P2','On Top|Rear':'P3',
+    'Side On|Front':'P4','Side On|Center':'P5','Side On|Rear':'P6',
+    'Under|Front':'P7','Under|Center':'P8','Under|Rear':'P9',
+  };
+
+  // Grip group header row
+  var gripRow = document.createElement('tr');
+  var thEmpty = document.createElement('th'); thEmpty.colSpan=3;
+  thEmpty.style.cssText = 'border-bottom:1px solid var(--border2)';
+  gripRow.appendChild(thEmpty);
+  [{label:'On Top',color:'rgba(76,184,122,0.18)'},{label:'Side On',color:'rgba(76,184,122,0.10)'},{label:'Under',color:'rgba(76,184,122,0.18)'}].forEach(function(g){
+    var th = el('th',null,g.label); th.colSpan=3;
+    th.style.cssText = 'text-align:center;padding:6px 4px;font-size:10px;font-weight:700;color:var(--cyan2);text-transform:uppercase;letter-spacing:0.12em;background:'+g.color+';border-bottom:1px solid var(--border2);border-left:2px solid var(--cyan3)';
+    gripRow.appendChild(th);
+  });
+  thead.appendChild(gripRow);
+
+  profiles.forEach(function(key,pi){
+    var th = el('th',null,profileShort[key]||key);
+    th.style.cssText = 'text-align:center;padding:8px 6px;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em;border-bottom:2px solid var(--border2);white-space:nowrap;min-width:58px'+(groupBreaks.includes(pi)?';border-left:2px solid var(--cyan3)':'');
+    th.title = key;
+    headerRow.appendChild(th);
+  });
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  var tbody = document.createElement('tbody');
+  top20.forEach(function(item,rowIdx){
+    var s = item.shaft;
+    var row = document.createElement('tr');
+    var rowBg = rowIdx%2===0?'var(--bg)':'var(--bg2)';
+    row.style.cssText = 'border-bottom:1px solid var(--border);background:'+rowBg;
+
+    var tdName = el('td',null,s.name);
+    tdName.style.cssText = 'padding:9px 12px;font-weight:600;color:var(--text);white-space:nowrap;position:sticky;left:0;background:'+rowBg+';z-index:1';
+    row.appendChild(tdName);
+    var tdFlex = el('td',null,s.flex||'—');
+    tdFlex.style.cssText = 'text-align:center;padding:9px 8px;color:var(--text2);font-size:11px';
+    row.appendChild(tdFlex);
+    var tdWt = el('td',null,(parseFloat(s.weight)||0).toFixed(0)+'g');
+    tdWt.style.cssText = 'text-align:center;padding:9px 8px;color:var(--text2);font-size:11px';
+    row.appendChild(tdWt);
+
+    profiles.forEach(function(key,pi){
+      var score = item.scores[key];
+      var isBest = score === profileMins[key];
+      var norm = Math.min(score / Math.max(globalMax,1), 1);
+      var bg, textColor;
+      if(isBest)       { bg='var(--cyan)'; textColor='#0f2a1a'; }
+      else if(norm<0.25){ bg='rgba(76,184,122,0.25)'; textColor='var(--cyan2)'; }
+      else if(norm<0.5) { bg='rgba(76,184,122,0.10)'; textColor='var(--text2)'; }
+      else              { bg='transparent'; textColor='var(--text3)'; }
+      var td = document.createElement('td');
+      td.style.cssText = 'text-align:center;padding:6px 4px;'+(groupBreaks.includes(pi)?'border-left:2px solid var(--cyan3);':'');
+      var cell = el('div',null,score.toFixed(1));
+      cell.style.cssText = 'background:'+bg+';color:'+textColor+';border-radius:5px;padding:4px 2px;font-size:11px;font-weight:'+(isBest?'700':'400');
+      td.appendChild(cell);
+      row.appendChild(td);
+    });
+    tbody.appendChild(row);
+  });
+  table.appendChild(tbody);
+  scrollWrap.appendChild(table);
+  container.appendChild(scrollWrap);
+}
+
+function renderShaftMapProfileList(container, shafts, profileKey) {
+  var targets = getBioAdjustedTargets(profileKey);
+  var grip = profileKey.split('|')[0];
+  var torqueMap = {'On Top':2,'Side On':3,'Under':4};
+  var targetTorque = torqueMap[grip]||null;
+
+  var scored = shafts.map(function(s) {
+    var w  = parseFloat(s.weight)||0;
+    var t  = parseFloat(s.tip_val);
+    var m  = parseFloat(s.mid_val);
+    var h  = parseFloat(s.handle_val);
+    var tq = s.torque_val!==null ? parseFloat(s.torque_val) : null;
+    var score = Math.abs(w-targets.weight)*0.25 + Math.abs(t-targets.tip)*2.0 + Math.abs(m-targets.mid)*3.0 + Math.abs(h-targets.handle)*1.5;
+    if(targetTorque!==null && tq!==null) score += Math.abs(tq-targetTorque)*1.0;
+    return {shaft:s, score:Math.round(score*100)/100};
+  });
+
+  scored.sort(function(a,b){ return a.score - b.score; });
+  var topN = scored.slice(0,10);
+  var worstScore = scored.length ? scored[scored.length-1].score : 1;
+  var bestScore = topN.length ? topN[0].score : 0;
+
+  // Header
+  var header = el('div');
+  header.style.cssText = 'margin-bottom:16px';
+  var headerTitle = el('div',null, SHAFT_MAP_PROFILE_SHORT[profileKey]+' — '+profileKey.replace('|',' / '));
+  headerTitle.style.cssText = 'font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px';
+  header.appendChild(headerTitle);
+  var headerSub = el('div',null,'Top 10 shafts ranked for this profile, live-adjusted to current biomechanics inputs.');
+  headerSub.style.cssText = 'font-size:12px;color:var(--text3)';
+  header.appendChild(headerSub);
+  container.appendChild(header);
+
+  if(!topN.length) {
+    var noData = el('div',null,'No shafts match this speed range for this profile.');
+    noData.style.cssText='color:var(--text3);font-size:13px;padding:24px 0';
+    container.appendChild(noData);
+    return;
+  }
+
+  var list = el('div');
+  list.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:32px';
+
+  topN.forEach(function(item, idx){
+    var s = item.shaft;
+    var norm = Math.min((item.score - bestScore) / Math.max(worstScore - bestScore, 0.01), 1);
+    var fitPct = Math.round((1-norm)*100);
+
+    var row = el('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:12px 16px;'+(idx===0?'border-left:3px solid var(--cyan)':'');
+
+    var rank = el('div',null,'#'+(idx+1));
+    rank.style.cssText = 'font-size:13px;font-weight:800;color:'+(idx===0?'var(--cyan)':'var(--text3)')+';min-width:28px';
+    row.appendChild(rank);
+
+    var infoWrap = el('div'); infoWrap.style.cssText = 'flex:1;min-width:0';
+    var nameRow = el('div'); nameRow.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+    var name = el('div',null,s.name);
+    name.style.cssText = 'font-size:14px;font-weight:700;color:var(--text)';
+    nameRow.appendChild(name);
+    var flexChip = el('span',null,s.flex||'—');
+    flexChip.style.cssText = 'font-size:10px;font-weight:700;color:var(--text3);background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:2px 8px';
+    nameRow.appendChild(flexChip);
+    infoWrap.appendChild(nameRow);
+
+    var statsRow = el('div',null, (parseFloat(s.weight)||0).toFixed(0)+'g · Tip '+(s.tip_val!=null?parseFloat(s.tip_val).toFixed(1):'—')+' · Mid '+(s.mid_val!=null?parseFloat(s.mid_val).toFixed(1):'—')+' · Handle '+(s.handle_val!=null?parseFloat(s.handle_val).toFixed(1):'—')+(s.torque_val!=null?' · Torque '+parseFloat(s.torque_val).toFixed(1):''));
+    statsRow.style.cssText = 'font-size:11px;color:var(--text3);margin-top:3px';
+    infoWrap.appendChild(statsRow);
+    row.appendChild(infoWrap);
+
+    // Fit bar
+    var barWrap = el('div'); barWrap.style.cssText = 'width:120px;flex-shrink:0';
+    var barTrack = el('div'); barTrack.style.cssText = 'width:100%;height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-bottom:4px';
+    var barFill = el('div'); barFill.style.cssText = 'width:'+fitPct+'%;height:100%;background:'+(idx===0?'var(--cyan)':'var(--cyan)');
+    barTrack.appendChild(barFill);
+    barWrap.appendChild(barTrack);
+    var barLabel = el('div',null,fitPct+'% fit');
+    barLabel.style.cssText = 'font-size:10px;color:var(--text3);text-align:right';
+    barWrap.appendChild(barLabel);
+    row.appendChild(barWrap);
+
+    var scoreVal = el('div',null,item.score.toFixed(1));
+    scoreVal.style.cssText = 'font-size:15px;font-weight:800;color:'+(idx===0?'var(--cyan)':'var(--text2)')+';min-width:44px;text-align:right';
+    row.appendChild(scoreVal);
+
+    list.appendChild(row);
+  });
+
+  container.appendChild(list);
+}
+
+function buildShaftMapLegend() {
+  var legend = el('div'); legend.style.cssText='margin-bottom:32px';
+  var legendTitle = el('div',null,'How to read this table');
+  legendTitle.style.cssText='font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--text3);font-weight:700;margin-bottom:12px';
+  legend.appendChild(legendTitle);
+  var legendGrid = el('div');
+  legendGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px';
+  [{bg:'var(--cyan)',text:'#0f2a1a',label:'Best fit',desc:'Top-ranked shaft for this profile. First choice to demo.'},
+   {bg:'rgba(76,184,122,0.30)',text:'var(--cyan2)',label:'Score 0–3 · Strong match',desc:'Closely matches the target. Likely to feel right with minimal adjustment.'},
+   {bg:'rgba(76,184,122,0.12)',text:'var(--text2)',label:'Score 3–6 · Decent match',desc:'Workable fit. May need a flex or weight tweak to dial in.'},
+   {bg:'transparent',text:'var(--text3)',label:'Score 6+ · Poor fit',desc:'Profile mismatch. Not recommended for this combination.'},
+  ].forEach(function(t){
+    var card = el('div');
+    card.style.cssText='background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;gap:12px;align-items:flex-start';
+    var swatch = el('div');
+    swatch.style.cssText='width:28px;height:28px;border-radius:5px;flex-shrink:0;background:'+t.bg+';border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;margin-top:1px';
+    if(t.bg==='var(--cyan)') swatch.innerHTML='<i class="ti ti-star-filled" style="font-size:13px;color:#0f2a1a"></i>';
+    card.appendChild(swatch);
+    var info = el('div');
+    var lbl = el('div',null,t.label); lbl.style.cssText='font-size:12px;font-weight:700;color:var(--text);margin-bottom:3px';
+    var desc = el('div',null,t.desc); desc.style.cssText='font-size:11px;color:var(--text3);line-height:1.6';
+    info.appendChild(lbl); info.appendChild(desc);
+    card.appendChild(info); legendGrid.appendChild(card);
+  });
+  legend.appendChild(legendGrid);
+  var abbr = el('div');
+  abbr.style.cssText='font-size:11px;color:var(--text3);line-height:1.8;padding:10px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius)';
+  abbr.innerHTML='<strong style="color:var(--text2)">Profile key — </strong>P1 On Top/Front &nbsp;·&nbsp; P2 On Top/Center &nbsp;·&nbsp; P3 On Top/Rear &nbsp;·&nbsp; P4 Side On/Front &nbsp;·&nbsp; P5 Side On/Center &nbsp;·&nbsp; P6 Side On/Rear &nbsp;·&nbsp; P7 Under/Front &nbsp;·&nbsp; P8 Under/Center &nbsp;·&nbsp; P9 Under/Rear &nbsp;·&nbsp; <strong style="color:var(--text2)">Scoring weights — </strong>Mid 3× &nbsp;·&nbsp; Tip 2× &nbsp;·&nbsp; Handle 1.5× &nbsp;·&nbsp; Torque 1× &nbsp;·&nbsp; Weight 0.25×';
+  legend.appendChild(abbr);
+  return legend;
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+fetch(SUPABASE_URL+'/rest/v1/equipment?type=eq.shaft&select=*&order=created_at', {headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}})
+  .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+  .then(function(rows){ equipmentDB.shafts = rows; renderShaftMap(); })
+  .catch(function(){ document.getElementById('content').textContent = 'The shaft database didn’t answer. Refresh the page to try again.'; });
+</script>
+</body>
+</html>

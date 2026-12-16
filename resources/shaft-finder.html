@@ -339,7 +339,7 @@ function profileWord(ids){
   return ids.map(function(id){ return labelOf(PROFILES,id); }).join(' + ');
 }
 
-// Same flex gates as the driver page's Shaft Map (driver mph)
+// Same flex gates as the Shaft Map resource (driver mph)
 function speedToFlexes(mph){
   var f = [];
   if(mph < 85) f.push('R');

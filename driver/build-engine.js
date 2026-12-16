@@ -110,8 +110,8 @@ function profileName(h, m, t) {
 }
 
 // ─── STATE ───────────────────────────────────────────────────────────────────
-var state = {picks:{}, speed:110, unwanted:false};
-var lastPrefill = {}, root = null, equip = {drivers:[],shafts:[]}, shownBend = null, raf = 0, prefilled = 0, introText = '';
+var state = {picks:{}, speed:110, unwanted:false, lm:{}};
+var root = null, equip = {drivers:[],shafts:[]}, shownBend = null, raf = 0, introText = '', onSave = null, playerName = '', savedKey = '';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function el(tag, cls, text) { var e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined&&text!==null) e.textContent=text; return e; }
@@ -159,6 +159,7 @@ function compute(st) {
     out.rows.push(row);
   });
   ['handle','mid','tip'].forEach(function(k){ out.target[k]=clamp(out.target[k],1,5); });
+  out.fix=loftFix(st,out.target.loft); if(out.fix) out.target.loft=out.fix.loft;
   out.lowSpin=clamp(ls,0,1); out.lowSpinBase=ls0;
   // EMB rule table: under 85 mph → max forgiveness head + 50–55g shaft
   out.slow = st.speed<85;
@@ -211,6 +212,67 @@ function headEdge(name, depth) {
   return 0.35*u[depth<=1?0:1]/17-(RARELY_SOLD.indexOf(br)>=0?0.3:0);
 }
 
+// ─── LAUNCH DATA ─────────────────────────────────────────────────────────────
+// PING optimal launch and spin chart. Rows: ball speed, mph. Columns: attack angle −10° to +10° in 2° steps.
+// Each cell: [launch, spin]. Ball speed is club speed × 1.5, the most a solid hit gives.
+var SMASH = 1.5, SPIN_OK = 300, LAUNCH_OK = 1.5;
+var PING_CHART = {
+  200:[[2.5,3500],[3.6,3200],[4.9,3000],[6.4,2850],[7.9,2650],[9.3,2500],[10.8,2300],[12.5,2200],[14,2050],[15.6,1900],[17.1,1750]],
+  190:[[3,3500],[4.2,3250],[5.5,3000],[7,2850],[8.4,2700],[9.8,2500],[11.3,2400],[12.8,2200],[14.3,2050],[16,1950],[17.5,1800]],
+  180:[[3.6,3450],[4.9,3250],[6.2,3050],[7.5,2850],[9,2700],[10.4,2550],[11.9,2400],[13.3,2200],[14.8,2050],[16.4,1950],[17.9,1800]],
+  170:[[4.3,3550],[5.5,3300],[6.9,3100],[8.2,2900],[9.6,2750],[11,2550],[12.4,2400],[13.9,2250],[15.3,2100],[16.9,1950],[18.2,1800]],
+  160:[[5.2,3550],[6.5,3300],[7.7,3100],[9,2950],[10.3,2750],[11.7,2600],[13,2400],[14.4,2300],[15.9,2100],[17.3,1950],[18.7,1800]],
+  150:[[6.2,3500],[7.4,3350],[8.6,3150],[9.8,2950],[11.1,2800],[12.3,2600],[13.7,2450],[15.1,2300],[16.4,2150],[17.9,2000],[19.3,1850]],
+  140:[[7.3,3550],[8.3,3300],[9.5,3150],[10.7,2950],[12,2800],[13.2,2600],[14.5,2450],[15.8,2300],[17.2,2150],[18.5,2000],[19.9,1850]],
+  130:[[8.4,3500],[9.4,3300],[10.6,3150],[11.7,2950],[12.8,2750],[14.1,2600],[15.3,2450],[16.6,2300],[17.9,2150],[19,2000],[20.6,1850]],
+  120:[[9.6,3450],[10.6,3250],[11.6,3100],[12.7,2900],[13.8,2750],[15,2600],[16.2,2450],[17.4,2300],[18.7,2150],[19.9,2000],[21.2,1850]],
+  110:[[10.9,3400],[11.8,3200],[12.7,3000],[13.9,2850],[14.9,2700],[15.9,2550],[17.1,2400],[18.2,2250],[19.5,2100],[20.7,1950],[21.9,1850]],
+  100:[[11.9,3250],[12.9,3100],[13.9,2950],[14.9,2800],[15.9,2600],[16.9,2450],[18,2300],[19.1,2150],[20.3,2050],[21.4,1900],[22.6,1750]],
+  90: [[12.7,3050],[13.9,2950],[15,2800],[15.9,2500],[16.9,2350],[18,2200],[19,1950],[20,1850],[21.1,1750],[22.2,1650],[23.3,1600]],
+  80: [[13.8,2800],[14.5,2650],[15.8,2600],[16.9,2450],[17.8,2350],[18.8,2200],[19.9,2100],[20.8,1950],[21.9,1800],[22.9,1700],[24,1600]],
+};
+function pingOptimal(ball, aoa) {
+  var b=clamp(ball,80,200), a=(clamp(aoa,-10,10)+10)/2, b0=Math.min(190,Math.floor(b/10)*10), a0=Math.min(9,Math.floor(a)), tb=(b-b0)/10, ta=a-a0;
+  function at(i) {
+    var lo=PING_CHART[b0], hi=PING_CHART[b0+10];
+    return (lo[a0][i]*(1-ta)+lo[a0+1][i]*ta)*(1-tb)+(hi[a0][i]*(1-ta)+hi[a0+1][i]*ta)*tb;
+  }
+  return {launch:Math.round(at(0)*10)/10, spin:Math.round(at(1))};
+}
+// How far the player is from optimal. Needs an attack angle; launch and spin are each optional.
+function launchCheck(st) {
+  var m=st.lm||{}; if(typeof m.aa!=='number') return null;
+  var ball=st.speed*SMASH, o=pingOptimal(ball,m.aa), out={ball:ball, launch:o.launch, spin:o.spin, dSpin:null, dLaunch:null, tSpin:null, tLaunch:null};
+  if(typeof m.sr==='number') { var g=out.dSpin=m.sr-o.spin; out.tSpin=g>=600?1.5:g>=SPIN_OK?2:g<=-600?4.5:g<=-SPIN_OK?4:null; }
+  if(typeof m.la==='number') { var l=out.dLaunch=Math.round((m.la-o.launch)*10)/10; out.tLaunch=l<=-LAUNCH_OK?4:l>=LAUNCH_OK?2:null; }
+  // From 105 mph up, low launch or spin is a loft fix first, not a jump to a max-launch head.
+  if(st.speed>=105) { if(out.tSpin>3.5) out.tSpin=3.5; if(out.tLaunch>3.5) out.tLaunch=3.5; }
+  return out;
+}
+
+// What one degree of loft is worth, all else equal. Fitted Dec 2026 to published Golf Laboratories swing-robot
+// tests (Golf Digest, 2026): 16 comparisons of the same head at the same speed in 2 to 4 lofts. Pooled fit
+// 0.71° launch (95% range 0.53–0.88) and 212 rpm (165–259); rounded here.
+var LAUNCH_PER_LOFT = 0.7, SPIN_PER_LOFT = 200, MAX_LOFT_FIX = 2, LOFT_RANGE = [8,12];
+// Predicts the player's numbers at the tour-built loft, then moves loft only far enough to reach the PING
+// window, without pushing the other number out of it. If no loft is entered, assumes they hit the built loft.
+function loftFix(st, built) {
+  var c=launchCheck(st), m=st.lm||{}; if(!c||(c.dLaunch===null&&c.dSpin===null)) return null;
+  var from=typeof m.lo==='number'?m.lo:built, d=built-from;
+  var dl=c.dLaunch===null?null:c.dLaunch+LAUNCH_PER_LOFT*d, ds=c.dSpin===null?null:c.dSpin+SPIN_PER_LOFT*d;
+  function need(v, ok, per) { return v===null||Math.abs(v)<ok?0:-(v-(v>0?ok:-ok))/per; }
+  function room(v, ok, per) { return v===null?[-99,99]:[(-ok-v)/per,(ok-v)/per]; }
+  var xl=need(dl,LAUNCH_OK,LAUNCH_PER_LOFT), xs=need(ds,SPIN_OK,SPIN_PER_LOFT), x, conflict=xl*xs<0;
+  if(conflict) x=0;
+  else if(xl&&xs) x=Math.abs(xl)>Math.abs(xs)?xl:xs;
+  else if(xl) { var a=room(ds,SPIN_OK,SPIN_PER_LOFT); x=clamp(xl,Math.min(0,a[0]),Math.max(0,a[1])); }
+  else { var b=room(dl,LAUNCH_OK,LAUNCH_PER_LOFT); x=clamp(xs,Math.min(0,b[0]),Math.max(0,b[1])); }
+  x=clamp(x,-MAX_LOFT_FIX,MAX_LOFT_FIX);
+  var loft=x?clamp(built+x,Math.min(LOFT_RANGE[0],built),Math.max(LOFT_RANGE[1],built)):built;
+  return {move:loft-built, loft:loft, from:from, known:typeof m.lo==='number', conflict:conflict,
+    launch:c.dLaunch===null?null:Math.round((m.la+LAUNCH_PER_LOFT*(loft-from))*10)/10, spin:c.dSpin===null?null:Math.round((m.sr+SPIN_PER_LOFT*(loft-from))/10)*10};
+}
+
 // Head target: low-spin heads rate spin 2 / depth 1 and standard heads 3 / 3 in the equipment
 // table, so the tour share sets where between them to aim. An unwanted shape is always corrected.
 function rankHeads(b, st) {
@@ -222,15 +284,29 @@ function rankHeads(b, st) {
   else if(shape==='Draw'&&st.unwanted) { tSpin=2; tDepth=1; why='Fighting a draw, so the head corrects it: forward CG, no draw bias.'; }
   if(st.unwanted||b.slow) split=false;
   if(b.slow) { tSpin=4; tDepth=5; why=tBias===5?why+' Under 85 mph, forgiveness comes first.':'Under 85 mph the EMB rule is a max-forgiveness head.'; }
+  // Launch data next. Correcting an unwanted shape and the under-85 rule both outrank it.
+  var anyLow=equip.drivers.some(function(h){ return st.speed>=(num(h.swing_speed_min)||0)&&num(h.cg_depth)!==null&&num(h.cg_depth)<=1; });
+  var lc=launchCheck(st), tLaunch=lc?lc.tLaunch:null, fighting=st.unwanted&&(shape==='Fade'||shape==='Draw'), fast=st.speed>=105, notes=[];
+  if(lc&&lc.tSpin!==null) {
+    var over=lc.dSpin>0, gap='Spin is '+Math.abs(lc.dSpin)+' rpm '+(over?'over':'under')+' the PING optimal';
+    if(b.slow) notes.push(gap+', but forgiveness still comes first at this speed.');
+    else if(fighting&&shape==='Draw') notes.push(over?gap+', and the low-spin heads that fix the draw help with that too.':gap+', but fixing the draw comes first.');
+    else if(fighting) { tSpin=lc.tSpin; notes.push(gap+', so '+(over?'lower':'higher')+'-spin options move up among the heads that fix the fade.'); }
+    else { tSpin=lc.tSpin; tDepth=clamp(2*tSpin-3,1,5); split=false; why=over&&!anyLow?gap+', but no low-spin head in the equipment list is rated for '+st.speed+' mph, so these are standard heads.':gap+', so '+(over?'low-spin, forward-CG':'higher-spin, deeper-CG')+' heads move up.'; }
+  }
+  if(tLaunch!==null&&split) { split=false; why='Tour players on this build split about evenly between low-spin and standard heads.'; }
+  if(tLaunch!==null) notes.push('Launch is '+Math.abs(lc.dLaunch)+'° '+(lc.dLaunch<0?'low, so higher-launching heads move up.':'high, so lower-launching heads move up.'));
+  if(notes.length) why+=(why.charAt(why.length-1)==='.'?' ':'. ')+notes.join(' ');
+  var chartOn=lc&&(lc.tSpin!==null||tLaunch!==null);
   var list=equip.drivers.filter(function(h){ return st.speed>=(num(h.swing_speed_min)||0); }).map(function(h){
-    var sp=num(h.spin_val), d=num(h.cg_depth), bi=num(h.cg_bias), f=num(h.forgiveness_val);
-    sp=sp===null?3:sp; d=d===null?3:d; bi=bi===null?3:bi; f=f===null?3:f;
+    var sp=num(h.spin_val), d=num(h.cg_depth), bi=num(h.cg_bias), f=num(h.forgiveness_val), la=num(h.launch_val);
+    sp=sp===null?3:sp; d=d===null?3:d; bi=bi===null?3:bi; f=f===null?3:f; la=la===null?3:la;
     return {name:h.name, spin:h.spin, cg:h.cg, bias:bi, depth:d, img:h.image_url,
-      score:2*Math.abs(sp-tSpin)+Math.abs(d-tDepth)+2*Math.abs(bi-tBias)+(st.speed>=105?0.2:0.4)*(5-f)-headEdge(h.name,d)};
+      score:2*Math.abs(sp-tSpin)+Math.abs(d-tDepth)+2*Math.abs(bi-tBias)+(st.speed>=105?0.2:0.4)*(5-f)-headEdge(h.name,d)+(tLaunch!==null?Math.abs(la-tLaunch):0)+(chartOn&&fast&&f>=5?1:0)};
   }).sort(function(a,c){return a.score-c.score||(c.img?1:0)-(a.img?1:0)||a.name.localeCompare(c.name);});
   // One per brand. On an even split, alternate standard and low-spin heads.
-  if(!b.slow&&!st.unwanted&&p>0.45&&!list.some(function(h){return h.depth<=1;}))
-    { split=false; why='No low-spin head in the equipment list is rated for '+st.speed+' mph, so these are standard heads.'; }
+  if(!b.slow&&!st.unwanted&&p>0.45&&!(chartOn&&lc.tSpin!==null)&&!anyLow)
+    { split=false; why='No low-spin head in the equipment list is rated for '+st.speed+' mph, so these are standard heads.'+(notes.length?' '+notes.join(' '):''); }
   var seen={}, first=[];
   function take(ok) {
     var h=list.filter(function(x){ return !seen[x.name.split(' ')[0]]&&ok(x); })[0];
@@ -377,8 +453,25 @@ function renderList(box) {
   var fx=el('div','be-note'); 
   function flexText(){ val.textContent=state.speed+' mph'; var e=speedShift(state.speed); fx.textContent='Normal flex '+flexesFor(state.speed).join(' or ')+(e<-0.04?'. Stiffness target eased '+Math.abs(e).toFixed(1)+' for speed':''); }
   flexText();
-  r.addEventListener('input',function(){ state.speed=+r.value; flexText(); renderBuild(); });
+  r.addEventListener('input',function(){ state.speed=+r.value; flexText(); ballText(); renderBuild(); });
   sp.appendChild(r); sp.appendChild(fx); box.appendChild(sp);
+
+  // Optional launch monitor numbers.
+  var lm=el('div','be-lm'), lh=el('div','be-q-head'), grid=el('div','be-lm-g'), bt=el('div','be-note');
+  lh.appendChild(el('div','be-q-name','Launch monitor')); lh.appendChild(el('span',null,'Optional')); lm.appendChild(lh);
+  function ballText(){ bt.textContent='Compared with the PING chart at '+Math.round(state.speed*SMASH)+' mph ball speed, assuming a solid 1.50 smash.'; }
+  ballText();
+  LM.forEach(function(f){
+    var w=el('div'), l=el('label',null,f.label), se=document.createElement('select'), v=state.lm[f.id], vals=[]; se.id='be-lm-'+f.id; l.htmlFor=se.id;
+    for(var i=0;i<=Math.round((f.max-f.min)/f.step);i++) vals.push(f.min+i*f.step);
+    if(typeof v==='number'&&vals.indexOf(v)<0) { vals.push(v); vals.sort(function(a,c){return a-c;}); }
+    se.appendChild(new Option('–',''));
+    vals.forEach(function(x){ se.appendChild(new Option((f.sign&&x>0?'+':x<0?'−':'')+Math.abs(x)+f.unit,x)); });
+    se.value=typeof v==='number'?String(v):'';
+    se.addEventListener('change',function(){ if(se.value==='') delete state.lm[f.id]; else state.lm[f.id]=+se.value; renderBuild(); });
+    w.appendChild(l); w.appendChild(se); grid.appendChild(w);
+  });
+  var vd=el('div','be-lm-v'); vd.setAttribute('aria-live','polite'); lm.appendChild(grid); lm.appendChild(vd); lm.appendChild(bt); box.appendChild(lm);
 
   CATS.forEach(function(c){
     var pick=state.picks[c.id], q=el('div','be-q'+(pick?' done':''));
@@ -415,8 +508,50 @@ function renderList(box) {
   });
 }
 
+var LM = [
+  {id:'aa', label:'Attack angle', min:-6, max:6, step:0.5, unit:'°', sign:true},
+  {id:'la', label:'Launch', min:6, max:20, step:0.5, unit:'°'},
+  {id:'sr', label:'Spin', min:1500, max:4500, step:250, unit:' rpm'},
+  {id:'lo', label:'Loft they hit', min:7, max:13, step:0.5, unit:'°'}
+];
+// Two gauges: where the player sits against the optimal window from the PING chart.
+function loftText(f) {
+  if(!f) return '';
+  var exp=[f.launch!==null?f.launch+'° launch':'',f.spin!==null?f.spin+' rpm':''].filter(Boolean).join(' and '), at=f.loft.toFixed(2)+'°';
+  var t=f.conflict?'Launch and spin need opposite loft changes, so loft stays at '+at+'. Look at strike and attack angle first.'
+    :Math.abs(f.move)<0.05?'Loft stays at '+at+'.':'Loft moves '+signed(f.move,2)+'° to '+at+'.';
+  if(!f.conflict||f.known) t+=' From loft alone, expect about '+exp+' there.';
+  return t+(f.known?'':' This assumes they hit a '+f.from.toFixed(2)+'° driver, so add the loft they hit for a better number.');
+}
+function renderLaunch(box, fix) {
+  var c=launchCheck(state), m=state.lm, vd=root.querySelector('.be-lm-v'); box.textContent=''; vd.textContent='';
+  if(c) [['Launch',c.dLaunch,LAUNCH_OK,'°'],['Spin',c.dSpin,SPIN_OK,' rpm']].forEach(function(x){
+    if(x[1]===null) return; var off=Math.abs(x[1])>=x[2];
+    vd.appendChild(el('b',off?'off':null,x[0]+(off?' '+Math.abs(x[1])+x[3]+(x[1]>0?' high':' low'):' is good')));
+  });
+  else if(typeof m.la==='number'||typeof m.sr==='number') vd.appendChild(el('b','off','Add attack angle'));
+  box.hidden=!c&&typeof m.la!=='number'&&typeof m.sr!=='number'; if(box.hidden) return;
+  if(!c) { secHead(box,'Launch check','Add an attack angle to compare with the PING chart.'); return; }
+  secHead(box,'Launch check','Optimal for '+Math.round(c.ball)+' mph ball speed at '+(m.aa>0?'+':m.aa<0?'−':'')+Math.abs(m.aa)+'° attack angle, from the PING chart.');
+  var g=el('div','be-ga');
+  [{n:'Launch',o:c.launch,v:m.la,d:c.dLaunch,ok:LAUNCH_OK,span:6,u:'°'},
+   {n:'Spin',o:c.spin,v:m.sr,d:c.dSpin,ok:SPIN_OK,span:1500,u:' rpm'}].forEach(function(x){
+    var has=typeof x.v==='number', off=has&&Math.abs(x.d)>=x.ok, w=el('div','be-g1'), h=el('div','be-g1-h'), tr=el('div','be-track'), z=el('i','be-zone');
+    var a=el('div'); a.appendChild(el('span',null,'Optimal '+x.n.toLowerCase())); a.appendChild(el('b',null,x.o+x.u)); h.appendChild(a);
+    if(has) { var y=el('div','be-you'+(off?' off':'')); y.appendChild(el('span',null,'Player')); y.appendChild(el('b',null,x.v+x.u)); h.appendChild(y); }
+    z.style.left=(50-50*x.ok/x.span)+'%'; z.style.width=(100*x.ok/x.span)+'%'; tr.appendChild(z);
+    if(has) { var dot=el('i','be-dot'+(off?' off':'')); dot.style.left=clamp(50+50*x.d/x.span,1,99)+'%'; tr.appendChild(dot); }
+    w.appendChild(h); w.appendChild(tr);
+    w.appendChild(el('p',off?'off':null,!has?'Pick the player’s '+x.n.toLowerCase()+' to compare.':off?Math.abs(x.d)+x.u+(x.d>0?' too high.':' too low.'):'In the window.')); g.appendChild(w);
+  });
+  box.appendChild(g);
+  if(fix) { var lt=el('div','be-loft'), b1=el('b',null,fix.loft.toFixed(2)+'°'), tx=el('p',null,loftText(fix)); lt.appendChild(b1); lt.appendChild(tx); box.appendChild(lt); }
+  if(fix) box.appendChild(el('p','be-note','One degree of loft is worth about 0.7° of launch and 200 rpm, from swing-robot tests of the same head in different lofts. Moves stop at 2°.'));
+}
+
 function renderBuild() {
   if(!root) return;
+  saveLabel();
   var b=compute(state), n=b.rows.length, $=function(c){return root.querySelector(c);};
   $('.be-stage-title').textContent=headline(b);
   $('.be-count').textContent=n+' of '+CATS.length+' checked';
@@ -435,6 +570,7 @@ function renderBuild() {
   nums2.textContent=''; [].forEach.call(nums.children,function(c){ nums2.appendChild(c.cloneNode(true)); });
   var h1=rankHeads(b,state).top[0], s1=rankShafts(b,state)[0];
   $('.be-go-t').textContent=h1&&s1?'Best match: '+h1.name+' with '+s1.model+' '+s1.flex:'';
+  renderLaunch($('.be-launch'),b.fix);
   var svg=$('.be-svg');
   svg.setAttribute('aria-label','Driver bending under load. Handle '+b.target.handle.toFixed(1)+', mid '+b.target.mid.toFixed(1)+', tip '+b.target.tip.toFixed(1)+' out of 5.');
   animateClub(svg,{loft:b.target.loft,handle:b.target.handle,mid:b.target.mid,tip:b.target.tip},b.base);
@@ -493,7 +629,7 @@ function renderShafts(box, b) {
   secHead(box,'Shafts to test','Ranked by how closely each one matches the shaft profiles tour players actually use. A shaft can sit up to one flex from what the speed calls for if its profile makes up the difference.');
   if(!equip.shafts.length) return noEquip(box);
   var list=rankShafts(b,state), ol=el('ol','be-shafts');
-  if(!list.length) { box.appendChild(el('div','be-note','No rated shafts near '+b.flexes.join(' or ')+' flex. Move the speed slider or add ratings in Admin.')); return; }
+  if(!list.length) { box.appendChild(el('div','be-note','No rated shafts near '+b.flexes.join(' or ')+' flex. Move the speed slider or add shaft ratings in the equipment database.')); return; }
   list.forEach(function(x,i){
     var li=el('li','be-shaft'), top=el('div','be-shaft-hd'), nm=el('div');
     top.appendChild(el('div','be-rank',i+1));
@@ -519,7 +655,7 @@ function renderShafts(box, b) {
 // Two views share the tab: the checklist with the live build, and the full-width results.
 function showView(results) {
   root.classList.toggle('results',results);
-  root.querySelector('.be-top h2').textContent=results?'Recommended equipment':'Build engine';
+  root.querySelector('.be-top h2').textContent=results?'Recommended equipment':'Driver fitting';
   root.querySelector('.be-top p').textContent=results?pickText():introText;
   window.scrollTo(0,0); var m=document.querySelector('.main'); if(m) m.scrollTop=0;
   var h=root.querySelector('.be-top h2'); h.tabIndex=-1; h.focus({preventScroll:true});
@@ -530,8 +666,9 @@ function pickText() {
 }
 
 function renderPulls(box, b) {
-  secHead(box,'What moved the numbers', b.rows.length?'Each pick adds its pull to the tour average, and they stack. Bigger groups pull harder; overlapping groups are toned down so nothing is counted twice at full strength.':'Check a category and its effect on each spec shows up here.');
-  if(!b.rows.length) return;
+  var lfix=b.fix&&Math.abs(b.fix.move)>0.004;
+  secHead(box,'What moved the numbers', b.rows.length||lfix?'Each pick adds its pull to the tour average, and they stack. Bigger groups pull harder; overlapping groups are toned down so nothing is counted twice at full strength.':'Check a category and its effect on each spec shows up here.');
+  if(!b.rows.length&&!lfix) return;
   var wrap=el('div','be-tablewrap'), t=el('table'), tr=el('tr'); wrap.tabIndex=0;
   tr.appendChild(el('th',null,'Category')); SPECS.forEach(function(s){ tr.appendChild(el('th',null,s.short||s.label)); });
   var th=el('thead'); th.appendChild(tr); t.appendChild(th); var tb=el('tbody');
@@ -547,6 +684,10 @@ function renderPulls(box, b) {
     });
     tb.appendChild(x);
   });
+  if(lfix) {
+    var lr=el('tr'); lr.appendChild(el('td',null,'Launch data'));
+    SPECS.forEach(function(s){ var on=s.id==='loft'; lr.appendChild(el('td',on?(b.fix.move>0?'up':'dn'):null,on?signed(b.fix.move,2)+'°':'0')); }); tb.appendChild(lr);
+  }
   if(b.ease<-0.004) {
     var sp=el('tr'); sp.appendChild(el('td',null,'Driver speed: '+state.speed+' mph'));
     SPECS.forEach(function(s){ var on=s.id==='handle'||s.id==='mid'||s.id==='tip'; sp.appendChild(el('td',on?'dn':null,on?signed(b.ease,2):'0')); }); tb.appendChild(sp);
@@ -556,33 +697,64 @@ function renderPulls(box, b) {
   tb.appendChild(tot); t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
 }
 
+function launchText() {
+  var c=launchCheck(state), m=state.lm, p=[]; if(!c) return '';
+  if(c.dLaunch!==null) p.push('launch '+m.la+'° (optimal '+c.launch+'°)'); if(c.dSpin!==null) p.push('spin '+m.sr+' rpm (optimal '+c.spin+')');
+  return 'Attack angle '+m.aa+'°'+(typeof m.lo==='number'?' with a '+m.lo+'° driver':'')+(p.length?', '+p.join(', '):', optimal launch '+c.launch+'°, optimal spin '+c.spin+' rpm');
+}
 function buildText() {
   var b=compute(state), L=['EMB build: '+headline(b)];
   L.push(SPECS.map(function(s){var d=display(s,b.target[s.id]);return s.label+' '+d[0]+d[1];}).join(', '));
   L.push('Speed '+state.speed+' mph'+(b.rows.length?'; '+b.rows.map(function(r){return r.cat.name+' '+r.pick.toLowerCase();}).join(', '):''));
+  if(launchText()) L.push(launchText());
   L.push('Heads: '+rankHeads(b,state).top.map(function(h){return h.name;}).join(', '));
   L.push('Shafts: '+rankShafts(b,state).map(function(s){return s.model+' '+s.weight+'g '+s.flex;}).join(', '));
   return L.join('\n');
 }
 
-// Values typed on the Fitting tab fill the checklist. A value only re-applies when it changes
-// there, so picks made here aren't overwritten on every visit.
-function applyPrefill(p) {
-  prefilled=0; if(!p) return;
+// Fills the checklist from a saved fitting: either the exact picks, or the measurements older sessions stored.
+function load(d) {
+  state.picks={}; state.lm={}; state.unwanted=!!d.unwanted; playerName=d.name||''; savedKey='';
   CATS.forEach(function(c){
-    var v=p[c.id]; if(v===undefined||v===null||v==='') return;
-    var pick=c.cuts?(num(v)===null?null:bandOf(c,num(v))):v;
-    if(!pick||!BUILD_DATA.groups[c.id][pick]||lastPrefill[c.id]===v) return;
-    lastPrefill[c.id]=v; state.picks[c.id]=pick; prefilled++;
+    var v=(d.picks||d.values||{})[c.id]; if(v===undefined||v===null||v==='') return;
+    var pick=d.picks||!c.cuts?v:(num(v)===null?null:bandOf(c,num(v)));
+    if(pick&&BUILD_DATA.groups[c.id][pick]) state.picks[c.id]=pick;
   });
-  if(p.speed>0&&lastPrefill.speed!==p.speed) { lastPrefill.speed=p.speed; state.speed=Math.max(70,Math.min(135,Math.round(p.speed))); prefilled++; }
+  LM.forEach(function(f){ var v=d.lm?num(d.lm[f.id]):null; if(v!==null) state.lm[f.id]=v; });
+  state.speed=num(d.speed)>0?Math.max(70,Math.min(135,Math.round(num(d.speed)))):110;
+  introText=d.intro||'';
+}
+function snapshot() {
+  var b=compute(state), t={}; SPECS.forEach(function(s){ t[s.id]=Math.round(b.target[s.id]*100)/100; });
+  return {name:playerName.trim(), speed:state.speed, picks:Object.assign({},state.picks), unwanted:state.unwanted, lm:Object.assign({},state.lm), launch:launchText(), headline:headline(b), target:t,
+    heads:rankHeads(b,state).top.map(function(h){return h.name;}), shafts:rankShafts(b,state).map(function(x){return x.model+' '+x.weight+'g '+x.flex;})};
+}
+// One name box and a button. Saving the same build twice is blocked until something changes.
+function saveBar() {
+  var f=el('form','be-save'), l=el('label',null,'Player name'), i=document.createElement('input'), b=el('button','be-go-b','Save fitting');
+  i.id='be-name'; i.type='text'; i.autocomplete='off'; i.maxLength=80; i.value=playerName; l.htmlFor=i.id; b.type='submit';
+  i.addEventListener('input',function(){ playerName=i.value; saveLabel(); });
+  f.addEventListener('submit',function(e){
+    e.preventDefault(); if(b.disabled) return;
+    if(!playerName.trim()) { i.focus(); i.setAttribute('aria-invalid','true'); return; }
+    var key=saveKey(); b.disabled=true; b.textContent='Saving';
+    Promise.resolve(onSave(snapshot())).then(function(ok){ if(ok) savedKey=key; saveLabel(); },function(){ saveLabel(); });
+  });
+  f.appendChild(l); f.appendChild(i); f.appendChild(b); return f;
+}
+function saveKey() { return JSON.stringify([playerName.trim(),state]); }
+function saveLabel() {
+  var b=root&&root.querySelector('.be-save button'); if(!b) return;
+  if(playerName.trim()) root.querySelector('#be-name').removeAttribute('aria-invalid');
+  var same=savedKey&&savedKey===saveKey(); b.disabled=!!same; b.textContent=same?'Saved':'Save fitting';
 }
 
+var START_TEXT='Check where the player falls in each category. The build updates as you go.';
 function mount(container, opts) {
-  equip=opts.equipment||equip; applyPrefill(opts.prefill); shownBend=null;
+  equip=opts.equipment||equip; onSave=opts.onSave||null; shownBend=null;
   container.textContent=''; root=el('div','be');
-  var top=el('div','be-top'), tt=el('div'); tt.appendChild(el('h2',null,'Build engine'));
-  introText=prefilled?'Filled in from the Fitting tab. Change anything and the build follows.':'Check where the player falls in each category. The build updates as you go.';
+  var top=el('div','be-top'), tt=el('div'); tt.appendChild(el('h2',null,'Driver fitting'));
+  introText=introText||START_TEXT;
   tt.appendChild(el('p',null,introText));
   top.appendChild(tt);
   var acts=el('div','be-acts'), copy=el('button','be-btn','Copy build'), clear=el('button','be-btn be-only-list','Start over'), back=el('button','be-btn be-back','Back to the checklist');
@@ -593,7 +765,7 @@ function mount(container, opts) {
     try { navigator.clipboard.writeText(buildText()).then(function(){done('Copied');},function(){done('Copy blocked');}); } catch(e){ done('Copy blocked'); }
   });
   var list=el('div','be-list');
-  clear.addEventListener('click',function(){ state.picks={}; state.unwanted=false; renderList(list); renderBuild(); });
+  clear.addEventListener('click',function(){ load({}); introText=START_TEXT; root.querySelector('.be-top p').textContent=introText; var i=root.querySelector('#be-name'); if(i) i.value=''; renderList(list); renderBuild(); });
   acts.appendChild(back); acts.appendChild(copy); acts.appendChild(clear); top.appendChild(acts); root.appendChild(top);
   var cols=el('div','be-cols'), right=el('div'), stage=el('div','be-stage'), sh=el('div','be-stage-head');
   var title=el('div','be-stage-title'); title.setAttribute('aria-live','polite');
@@ -602,8 +774,9 @@ function mount(container, opts) {
   stage.appendChild(el('div','be-nums'));
   var go=el('div','be-go'); go.appendChild(el('div','be-go-t')); go.appendChild(goBtn()); stage.appendChild(go); right.appendChild(stage);
   right.appendChild(el('div','be-rule'));
+  right.appendChild(el('section','be-sec be-launch'));
   right.appendChild(el('section','be-sec be-pulls'));
-  var res=el('div','be-res'), sum=el('div','be-sum'); sum.appendChild(el('div','be-stage-title be-sum-title')); sum.appendChild(el('div','be-nums')); res.appendChild(sum);
+  var res=el('div','be-res'), sum=el('div','be-sum'); sum.appendChild(el('div','be-stage-title be-sum-title')); sum.appendChild(el('div','be-nums')); if(onSave) sum.appendChild(saveBar()); res.appendChild(sum);
   res.appendChild(el('div','be-rule')); res.appendChild(el('section','be-sec be-heads-sec')); res.appendChild(el('section','be-sec be-shafts-sec'));
   right.appendChild(el('p','be-foot','Built from tour averages on the Equipment Comparison sheet. Length has the least data behind it. Stiffness runs 1 soft to 5 stiffest, read as X flex, with one flex counted as about one point. The handle, mid and tip numbers are an average; the shaft list uses real tour profiles. The bend in the drawing is exaggerated. Use the build as a starting point and let ball flight decide.'));
   cols.appendChild(list); cols.appendChild(right); root.appendChild(cols); root.appendChild(res);
@@ -611,6 +784,6 @@ function mount(container, opts) {
   renderList(list); renderBuild();
 }
 
-return {mount:mount, _test:{compute:compute, rankShafts:rankShafts, rankHeads:rankHeads, bandOf:bandOf, CATS:CATS, DATA:BUILD_DATA, setEquip:function(e){equip=e;}}};
+return {mount:mount, load:load, _test:{compute:compute, rankShafts:rankShafts, rankHeads:rankHeads, launchCheck:launchCheck, loftFix:loftFix, loftText:loftText, pingOptimal:pingOptimal, bandOf:bandOf, CATS:CATS, DATA:BUILD_DATA, setEquip:function(e){equip=e;}}};
 })();
 if(typeof module!=='undefined') module.exports=BuildEngine;
