@@ -294,7 +294,52 @@ tr.total td:not(.hi):not(.mid){background:var(--bg2)}
   .player-banner{flex-direction:column;align-items:flex-start;gap:14px;padding:18px 20px}
   .guide-text{font-size:19px}
 }
+
+.page{max-width:1000px;margin:0 auto;padding-top:24px}
+.page h2{font-size:24px;font-weight:700;letter-spacing:-.015em}
+.page>p{color:var(--text2);margin:4px 0 20px;line-height:1.5}
+.ses{border-top:1px solid var(--border2)}
+.ses:last-child{border-bottom:1px solid var(--border2)}
+.ses summary{display:flex;align-items:center;gap:16px;padding:14px 4px;cursor:pointer;list-style:none;min-height:60px}
+.ses summary::-webkit-details-marker{display:none}
+.ses summary:hover{background:var(--bg3)}
+.ses summary:focus-visible,.page button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.ses-who{flex:1;min-width:0}
+.ses-who b{display:block;font-size:16px;font-weight:700}
+.ses-who span,.ses-date{font-size:13px;color:var(--text2)}
+.ses-date{white-space:nowrap}
+.ses summary i{color:var(--text3);transition:transform .15s}
+.ses[open] summary i{transform:rotate(180deg)}
+.ses-body{padding:4px 4px 22px}
+.ses dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 18px;margin-bottom:16px}
+.ses dt{font-size:12px;color:var(--text2)}
+.ses dd{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.ses-rec{font-size:14px;line-height:1.55;margin-bottom:10px;max-width:80ch}
+.ses-rec b{display:block;font-size:13px}
+.ses-open{background:var(--cyan2);color:#fff;border:0;border-radius:10px;min-height:44px;padding:0 20px;font:700 14px var(--font);cursor:pointer;margin-top:6px}
+.ses-open:hover{background:#1b6240}
+/* Iron engine: shared look from ../driver/build-engine.css, plus these */
+.ir .be-nums.ir-nums{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ir .ir-num b{font-size:24px;white-space:normal;line-height:1.2;margin:2px 0 8px}
+.ir-split{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#24553f;margin-bottom:6px;gap:2px}
+.ir-split i{display:block;background:#3d7a5d}.ir-split i.on{background:var(--lime)}
+.ir .be-mini-n.ir-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ir .be-mini b{white-space:normal;font-size:14px}
+.ir-pnote{margin-top:7px}
+.ir-key{margin-top:8px}
+.ir .be td.up{background:#dcefe3}
+.ir .be-pic.ir-pic{height:130px}.ir .ir-pic svg{width:72%;max-width:280px}
+.ir .ir-heads-list .be-head{display:flex;flex-direction:column}
+.ir-who{font-size:13px;color:var(--text2);line-height:1.5;margin:10px 4px 0}
+.ir-rows .be-shaft-pic{margin:14px 0 4px}
+.ir-rows .be-wt{color:var(--text2);font-size:15px}
+.ir .be-sec li.ir-extra{display:none}
+.ir .be-sec.open .ir-heads-list li.ir-extra{display:flex}
+.ir .be-sec.open .ir-rows li.ir-extra{display:block}
+.ir-more{margin-top:16px}
+@media(max-width:640px){.ir .be-nums.ir-nums{grid-template-columns:repeat(3,minmax(0,1fr))}.ir .be-num:nth-child(n+4){border-top:0}.ir .ir-num b{font-size:18px}.ir .ir-num{padding-left:12px}.ir .ir-num small{font-size:11px}}
 </style>
+<link rel="stylesheet" href="../driver/build-engine.css">
 </head>
 <body>
 <div class="app">
@@ -309,7 +354,6 @@ tr.total td:not(.hi):not(.mid){background:var(--bg2)}
   </div>
   <div class="nav" id="nav"></div>
   <div class="header-right">
-    <span class="session-badge" id="session-label">No active session</span>
     <span class="db-status" id="db-status">Connecting</span>
   </div>
 </div>
@@ -321,9 +365,8 @@ tr.total td:not(.hi):not(.mid){background:var(--bg2)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 // ─── STATE (declared first) ──────────────────────────────────────────────────
-var fittingState = {grip:'',post:'',leadGrip:'',shotShape:''};
 var sessionsList = [];
-var currentSession = null, currentPage = 'fitting';
+var currentPage = 'fitting';
 var mapProfile = 'ALL';
 
 // ─── DATABASE ────────────────────────────────────────────────────────────────
@@ -439,11 +482,11 @@ function buildNav() {
   clear(nav);
   [{id:'fitting', icon:'ti-adjustments-horizontal', label:'Fitting'},
    {id:'sessions',icon:'ti-history',                label:'Sessions'},
-   {id:'results', icon:'ti-clipboard-list',         label:'Results'},
    {id:'ironmap', icon:'ti-chart-grid-dots',        label:'Iron Map'}
   ].forEach(function(p){
     var btn = el('button','nav-btn'+(currentPage===p.id?' active':''));
     btn.id = 'nav-'+p.id;
+    if(currentPage===p.id) btn.setAttribute('aria-current','page');
     btn.appendChild(icon(p.icon));
     btn.appendChild(document.createTextNode(p.label));
     btn.addEventListener('click', function(){ showPage(p.id); });
@@ -451,12 +494,12 @@ function buildNav() {
   });
 }
 function showPage(page) {
-  if(currentPage==='fitting' && document.getElementById('f-name')) saveFittingState();
   currentPage = page;
   buildNav();
+  var side = document.getElementById('sidebar');
+  clear(side); side.hidden = page!=='ironmap';
   if(page==='fitting')       renderFitting();
   else if(page==='sessions') renderSessions();
-  else if(page==='results')  renderResults();
   else if(page==='ironmap')  renderIronMap();
   window.scrollTo(0,0);
 }
@@ -472,292 +515,7 @@ async function loadSessions() {
   } catch(err) { setDBStatus(false); }
 }
 
-// ─── FITTING FORM ────────────────────────────────────────────────────────────
 function makeSidebarLabel(text) { return el('div','sidebar-label',text); }
-function makeField(labelText, inputEl) {
-  var f = el('div','field');
-  var lbl = el('label',null,labelText);
-  if(inputEl.id) lbl.htmlFor = inputEl.id;
-  f.appendChild(lbl);
-  f.appendChild(inputEl);
-  return f;
-}
-function makeInput(id, type, placeholder) {
-  var i = document.createElement('input');
-  i.id = id; i.type = type||'text'; i.placeholder = placeholder||'';
-  return i;
-}
-
-// Dropdown ranges for the fitting inputs. Launch-monitor ranges are sized for a 7-iron.
-var INPUT_RANGES = {
-  'f-hdcp':   {list:(function(){var v=[];for(var i=6;i>=1;i--)v.push(['+'+i,'+'+i]);for(var j=0;j<=36;j++)v.push([String(j),String(j)]);return v;})()},
-  'f-height': {list:(function(){var v=[];for(var i=60;i<=80;i++)v.push([String(i),Math.floor(i/12)+"' "+(i%12)+'" ('+i+' in)']);return v;})()},
-  'f-ss':     {min:60,  max:105,  step:2.5, openLow:true, openHigh:true},
-  'f-bs':     {min:80,  max:145,  step:2.5, openLow:true, openHigh:true},
-  'f-la':     {min:10,  max:26,   step:1,   openLow:true, openHigh:true},
-  'f-sr':     {min:4000,max:9000, step:250, openLow:true, openHigh:true},
-  'f-dl':     {min:14,  max:30,   step:0.5, openLow:true, openHigh:true},
-  'f-aa':     {min:-10, max:2,    step:0.5, signed:true, openLow:true, openHigh:true},
-  'f-cp':     {min:-8,  max:8,    step:0.5, signed:true, openLow:true, openHigh:true},
-  'bio-swayGap':     {min:-12, max:0,  step:0.5, signed:true, openLow:true},
-  'bio-chestLift':   {min:-4,  max:4,  step:0.5, signed:true, openLow:true, openHigh:true},
-  'bio-leadElbow':   {min:130, max:180,step:2,   openLow:true},
-  'bio-clubHandGap': {min:-6,  max:6,  step:0.5, signed:true, openLow:true, openHigh:true},
-  'bio-pelvisSway':  {min:0,   max:10, step:0.5, openHigh:true}
-};
-function rangeOptions(cfg) {
-  if(cfg.list) return cfg.list;
-  var out = [], n = Math.round((cfg.max-cfg.min)/cfg.step);
-  var dec = (String(cfg.step).split('.')[1]||'').length;
-  for(var i=0;i<=n;i++){
-    var v = +(cfg.min + i*cfg.step).toFixed(dec);
-    var txt = v.toFixed(dec);
-    if(cfg.signed && v>0) txt = '+'+txt;
-    if(v<0) txt = '−'+Math.abs(v).toFixed(dec);
-    if(i===0 && cfg.openLow) txt += ' or less';
-    if(i===n && cfg.openHigh) txt += ' or more';
-    out.push([String(v), txt]);
-  }
-  return out;
-}
-function makeRangeSelect(id) {
-  var sel = document.createElement('select');
-  sel.id = id;
-  var blank = el('option',null,'—'); blank.value=''; sel.appendChild(blank);
-  rangeOptions(INPUT_RANGES[id]).forEach(function(o){
-    var opt = el('option',null,o[1]); opt.value=o[0]; sel.appendChild(opt);
-  });
-  return sel;
-}
-function makeListSelect(id, placeholder, names, allowOther) {
-  var sel = document.createElement('select');
-  sel.id = id;
-  var blank = el('option',null,placeholder); blank.value=''; sel.appendChild(blank);
-  names.forEach(function(n){ var o = el('option',null,n); o.value=n; sel.appendChild(o); });
-  if(allowOther) { var other = el('option',null,'Other / not in the research'); other.value='__other__'; sel.appendChild(other); }
-  return sel;
-}
-function updateSmash() {
-  var ss=parseFloat((document.getElementById('f-ss')||{}).value), bs=parseFloat((document.getElementById('f-bs')||{}).value);
-  var out=document.getElementById('f-smash-calc');
-  if(out) out.textContent = (ss>0&&bs>0) ? (bs/ss).toFixed(2) : '—';
-}
-function makeChipGroup(field, options) {
-  var g = el('div','chip-group');
-  options.forEach(function(val){
-    var on = fittingState[field]===val;
-    var btn = el('button','chip'+(on?' selected':''),val);
-    btn.type = 'button';
-    btn.setAttribute('aria-pressed', on?'true':'false');
-    btn.addEventListener('click', function(){ setChip(field,val); });
-    g.appendChild(btn);
-  });
-  return g;
-}
-function setChip(field, value) {
-  saveFittingState();
-  fittingState[field] = fittingState[field]===value ? '' : value;
-  var y = window.scrollY;
-  renderFitting();
-  window.scrollTo(0,y);
-}
-var FORM_IDS = ['f-name','f-hdcp','f-height','f-ball','f-ss','f-bs','f-la','f-sr','f-dl','f-aa','f-cp','f-curhead','f-curhead-other','f-curshaft','f-curshaft-other','f-notes'];
-function saveFittingState() {
-  FORM_IDS.forEach(function(id){ var e=document.getElementById(id); if(e) fittingState[id] = e.value; });
-  bioFields.forEach(function(f){ var e=document.getElementById('bio-'+f.id); if(e) fittingState['bio-'+f.id] = e.value; });
-}
-function restoreFields() {
-  FORM_IDS.forEach(function(id){
-    var e = document.getElementById(id);
-    if(e && fittingState[id] !== undefined) e.value = fittingState[id];
-  });
-  ['f-curhead','f-curshaft'].forEach(function(id){
-    var other = document.getElementById(id+'-other');
-    if(other) other.style.display = fittingState[id]==='__other__' ? '' : 'none';
-  });
-  bioFields.forEach(function(f){
-    var e = document.getElementById('bio-'+f.id);
-    if(e && fittingState['bio-'+f.id] !== undefined) e.value = fittingState['bio-'+f.id];
-  });
-  updateSmash();
-}
-function distinct(key) {
-  var seen = {};
-  PLAYERS.forEach(function(pl){ if(pl[key]) seen[pl[key]] = true; });
-  return Object.keys(seen).sort(function(a,b){ return a.localeCompare(b); });
-}
-
-function renderFitting() {
-  clear(document.getElementById('sidebar'));
-  var wrap = document.getElementById('content');
-  clear(wrap);
-
-  // ── Section 1: Player info ──
-  var sec1 = el('div','sidebar-section');
-  sec1.appendChild(makeSidebarLabel('Player info'));
-  sec1.appendChild(makeField('Player name', makeInput('f-name','text','Full name')));
-  var row1 = el('div','field-row');
-  row1.appendChild(makeField('Handicap', makeRangeSelect('f-hdcp')));
-  row1.appendChild(makeField('Height', makeRangeSelect('f-height')));
-  sec1.appendChild(row1);
-  sec1.appendChild(makeField('Ball played', makeListSelect('f-ball','— Select ball —',BALL_NAMES,false)));
-  wrap.appendChild(sec1);
-
-  // ── Section 2: Swing profile chips ──
-  var sec2 = el('div','sidebar-section');
-  sec2.appendChild(makeSidebarLabel('Grip type'));
-  sec2.appendChild(makeChipGroup('grip',['On Top','Under','Side On']));
-  var leadLbl = makeSidebarLabel('Lead hand grip'); leadLbl.style.marginTop='16px';
-  sec2.appendChild(leadLbl);
-  sec2.appendChild(makeChipGroup('leadGrip',['Strong','Neutral','Weak']));
-  var postLbl = makeSidebarLabel('Post position'); postLbl.style.marginTop='16px';
-  sec2.appendChild(postLbl);
-  sec2.appendChild(makeChipGroup('post',['Front','Center','Rear']));
-  var preview = el('div','profile-preview');
-  if(fittingState.grip && fittingState.post) {
-    preview.appendChild(el('span','profile-num',PROFILE_NAMES[fittingState.grip+'|'+fittingState.post]));
-    preview.appendChild(el('span','profile-desc',' — '+fittingState.grip+' / '+fittingState.post));
-  } else if(fittingState.grip || fittingState.post) {
-    preview.appendChild(el('span','profile-desc','Select both grip and post to see profile'));
-  }
-  sec2.appendChild(preview);
-  var shapeLbl = makeSidebarLabel('Iron shot shape'); shapeLbl.style.marginTop='16px';
-  sec2.appendChild(shapeLbl);
-  sec2.appendChild(makeChipGroup('shotShape',['Draw','Fade','Both']));
-  wrap.appendChild(sec2);
-
-  // ── Section 3: SportsBox AI ──
-  var bioWrap = el('div','sidebar-section');
-  var bioTitle = el('div','bio-section-title');
-  bioTitle.appendChild(el('span',null,'SportsBox AI'));
-  bioTitle.appendChild(document.createTextNode(' — Biomechanics'));
-  bioWrap.appendChild(bioTitle);
-  bioWrap.appendChild(el('div','section-note','Enter the player\'s iron-swing measurements from SportsBox AI. Sway gap feeds the recommendation now; the other four are saved with the session and will feed it once the research has iron data for them.'));
-  var bioGrid = el('div','bio-grid');
-  bioFields.forEach(function(f){
-    var card = el('div','bio-card');
-    var hdr = el('div','bio-card-header');
-    var nm = el('label','bio-card-name',f.label); nm.htmlFor = 'bio-'+f.id;
-    hdr.appendChild(nm);
-    hdr.appendChild(el('span','bio-card-unit',f.unit));
-    card.appendChild(hdr);
-    card.appendChild(makeRangeSelect('bio-'+f.id));
-    bioGrid.appendChild(card);
-  });
-  bioWrap.appendChild(bioGrid);
-  wrap.appendChild(bioWrap);
-
-  // ── Section 4: Launch monitor ──
-  var lmWrap = el('div','sidebar-section');
-  var lmTitle = el('div','bio-section-title');
-  lmTitle.appendChild(el('span',null,'Launch Monitor'));
-  lmTitle.appendChild(document.createTextNode(' — 7-iron'));
-  lmWrap.appendChild(lmTitle);
-  lmWrap.appendChild(el('div','section-note','Saved with the session. The research has no iron launch data yet, so these do not change the recommendation.'));
-  var lmGrid = el('div','lm-grid');
-  [{id:'f-ss',label:'Swing Speed',unit:'mph'},
-   {id:'f-bs',label:'Ball Speed',unit:'mph'},
-   {id:'f-smash',label:'Smash Factor',unit:'ball speed ÷ swing speed · auto',calc:true},
-   {id:'f-la',label:'Launch Angle',unit:'degrees'},
-   {id:'f-sr',label:'Spin Rate',unit:'rpm'},
-   {id:'f-dl',label:'Dynamic Loft',unit:'degrees'},
-   {id:'f-aa',label:'Attack Angle',unit:'degrees'},
-   {id:'f-cp',label:'Club Path',unit:'degrees'}
-  ].forEach(function(f){
-    var card = el('div','lm-card');
-    var lbl = el('label',null,f.label);
-    card.appendChild(lbl);
-    if(f.calc) { var c = el('div','lm-calc','—'); c.id='f-smash-calc'; card.appendChild(c); }
-    else {
-      lbl.htmlFor = f.id;
-      var sel = makeRangeSelect(f.id);
-      if(f.id==='f-ss'||f.id==='f-bs') sel.addEventListener('change',updateSmash);
-      card.appendChild(sel);
-    }
-    card.appendChild(el('div','lm-unit',f.unit));
-    lmGrid.appendChild(card);
-  });
-  lmWrap.appendChild(lmGrid);
-  wrap.appendChild(lmWrap);
-
-  // ── Section 4b: Current irons ──
-  var curWrap = el('div','sidebar-section');
-  var curTitle = el('div','bio-section-title');
-  curTitle.appendChild(el('span',null,'Current Irons'));
-  curWrap.appendChild(curTitle);
-  [['f-curhead','Current head','— Select current head —','hd','Head model (if not listed)'],
-   ['f-curshaft','Current shaft','— Select current shaft —','sh','Shaft model (if not listed)']
-  ].forEach(function(c){
-    var sel = makeListSelect(c[0],c[2],distinct(c[3]),true);
-    curWrap.appendChild(makeField(c[1],sel));
-    var other = makeInput(c[0]+'-other','text',c[4]);
-    other.className = 'other-input';
-    other.setAttribute('aria-label',c[4]);
-    other.style.display = 'none';
-    curWrap.appendChild(other);
-    sel.addEventListener('change', function(){ other.style.display = (sel.value==='__other__') ? '' : 'none'; });
-  });
-  wrap.appendChild(curWrap);
-
-  // ── Section 5: Notes ──
-  var notesSec = el('div','sidebar-section');
-  var divider = el('div','section-divider'); divider.appendChild(el('span',null,'Fitting notes'));
-  notesSec.appendChild(divider);
-  var notes = document.createElement('textarea');
-  notes.id='f-notes'; notes.rows=3; notes.className='notes-input';
-  notes.placeholder='Observations, tendencies, goals discussed with player...';
-  notes.setAttribute('aria-label','Fitting notes');
-  notesSec.appendChild(notes);
-  wrap.appendChild(notesSec);
-
-  // ── Run / Clear ──
-  var runBtn = el('button','run-btn');
-  runBtn.type = 'button';
-  runBtn.appendChild(icon('ti-player-play'));
-  runBtn.appendChild(document.createTextNode(' Run Fitting'));
-  runBtn.addEventListener('click', function(){ runFitting(); });
-  wrap.appendChild(runBtn);
-  var clearBtn = el('button','clear-btn','Clear all fields');
-  clearBtn.type = 'button';
-  clearBtn.addEventListener('click', function(){ clearFitting(); });
-  wrap.appendChild(clearBtn);
-
-  restoreFields();
-}
-
-function getFittingData() {
-  saveFittingState();
-  var g = function(id){ var v = fittingState[id]; return v===undefined ? '' : v; };
-  var num = function(id){ var v = g(id); return (v===''||isNaN(parseFloat(v))) ? null : parseFloat(v); };
-  var d = {
-    name:g('f-name'), hdcp:g('f-hdcp'), height:g('f-height'), ball:g('f-ball'),
-    grip:fittingState.grip||'', post:fittingState.post||'', leadGrip:fittingState.leadGrip||'', shotShape:fittingState.shotShape||'',
-    ss:num('f-ss'), bs:num('f-bs'), la:num('f-la'), sr:num('f-sr'), dl:num('f-dl'), aa:num('f-aa'), cp:num('f-cp'),
-    curHead: g('f-curhead')==='__other__' ? g('f-curhead-other') : g('f-curhead'),
-    curShaft: g('f-curshaft')==='__other__' ? g('f-curshaft-other') : g('f-curshaft'),
-    notes:g('f-notes')
-  };
-  bioFields.forEach(function(f){ d[f.id] = num('bio-'+f.id); });   // keeps genuine 0 readings
-  d.smash = (d.ss>0 && d.bs>0) ? Math.round(d.bs/d.ss*100)/100 : null;
-  return d;
-}
-function clearFitting() {
-  fittingState = {grip:'',post:'',leadGrip:'',shotShape:''};
-  currentSession = null;
-  document.getElementById('session-label').textContent = 'No active session';
-  renderFitting();
-  window.scrollTo(0,0);
-}
-
-// ─── RUN FITTING ─────────────────────────────────────────────────────────────
-async function runFitting() {
-  var data = getFittingData();
-  var recs = buildRecommendations(data);
-  currentSession = {data:data, recs:recs};
-  document.getElementById('session-label').textContent = data.name || 'Active session';
-  showPage('results');
-  await saveSession(data, recs);
-}
 
 // ─── ENGINE ──────────────────────────────────────────────────────────────────
 // Every trait the fitter enters is a signal: the tour players who share it, and how they split
@@ -888,363 +646,393 @@ function buildRecommendations(d) {
           guideline:guideline, backers:backers, heads:heads, shafts:shafts, longIrons:longIrons, closest:closest, sportsbox:sportsbox};
 }
 
-// ─── RESULTS ─────────────────────────────────────────────────────────────────
-var POOL_LIMIT = 5;   // rows shown before "Show all"
-function namesOf(item, max) {
-  var sorted = item.players.slice().sort(function(a,b){ return b.m-a.m || a.n.localeCompare(b.n); });
-  var names = sorted.map(function(p){ return p.n; });
-  return names.slice(0,max).join(', ')+(names.length>max ? ' +'+(names.length-max)+' more' : '');
+// ─── FITTING ENGINE VIEW ─────────────────────────────────────────────────────
+// Same layout as the driver page: a checklist on the left, a live build on the right, and a
+// full-width results view. The recommendation itself still comes from buildRecommendations().
+var ironState = {picks:{}}, ironRoot = null, playerName = '', savedKey = '', introText = '';
+var START_TEXT = 'Check where the player falls in each category. The build updates as you go.';
+var ICATS = [
+  {key:'g',   name:'Grip',            hint:'Trail hand',        opts:[['On Top'],['Side On'],['Under']]},
+  {key:'p',   name:'Post',            hint:'Where they pivot',  opts:[['Front'],['Center'],['Rear']]},
+  {key:'lg',  name:'Lead-hand grip',  hint:'Lead hand',         opts:[['Strong'],['Neutral'],['Weak']]},
+  {key:'ss',  name:'Iron shot shape', hint:'Usual iron flight', opts:[['Draw'],['Fade'],['Both','Both','Works it both ways']]},
+  {key:'swg', name:'Sway gap',        hint:'Impact, iron swing',opts:[['Small Gap','Small','over '+SWAY_SPLIT+'″'],['Large Gap','Large',SWAY_SPLIT+'″ or lower']]}
+];
+var SHOW_TOP = 6;   // models shown in each results list before "Show all"
+function sv(tag, attrs, text) { var e=document.createElementNS('http://www.w3.org/2000/svg',tag); for(var k in attrs) e.setAttribute(k,attrs[k]); if(text!==undefined) e.textContent=text; return e; }
+
+// The engine reads sway gap as a measurement, so the two boxes stand in with a value from each side of the split.
+function ironData() {
+  var k = ironState.picks;
+  return {grip:k.g||'', post:k.p||'', leadGrip:k.lg||'', shotShape:k.ss||'',
+    swayGap: k.swg==='Small Gap' ? SWAY_SPLIT+1 : k.swg==='Large Gap' ? SWAY_SPLIT-1 : null,
+    chestLift:null, leadElbow:null, clubHandGap:null, pelvisSway:null};
 }
-// One compact pool: a short ranked list, with the rest behind "Show all".
-function poolList(title, items, kind, entered) {
-  var box = el('div','pool');
-  box.appendChild(el('div','pool-title',title));
-  if(!items.length) { box.appendChild(el('div','pool-note','None in the research yet.')); return box; }
-  var list = el('ol','pool-list');
-  items.forEach(function(it, i){
-    var li = el('li','pool-row'+(i===0?' top':'')+(i>=POOL_LIMIT?' extra':''));
-    li.appendChild(el('span','pool-rank',String(i+1)));
-    var body = el('div','pool-body');
-    var name = el('div','pool-name',it.name);
-    if(kind==='head' && it.type) name.appendChild(el('span','pool-type',it.type==='Cavity Back' ? 'Cavity back' : it.type));
-    if(kind==='shaft' && it.flexes.length) name.appendChild(el('span','pool-type','Tour flex '+it.flexes.join(', ')));
-    body.appendChild(name);
-    var meta = namesOf(it,2);
-    if(entered && it.best) meta += ' · shares '+it.best+' of '+entered+(entered===1?' trait':' traits');
-    body.appendChild(el('div','pool-meta',meta));
-    li.appendChild(body);
-    li.appendChild(el('span','pool-count',String(it.players.length)));
-    list.appendChild(li);
+function specWord(o, v) { return (o.names[v]||v).toLowerCase(); }
+function ironHeadline(r) {
+  var sp=r.specs.sp.tops.map(function(v){return v.toLowerCase();}).join(' or ');
+  var ht=r.specs.ht.tops.map(function(v){return v==='Cavity Back'?'cavity back':'blade';}).join(' or ');
+  var cb=r.specs.cb.tops.length!==1?'long-iron combo optional':r.specs.cb.tops[0]==='Yes'?'with a long-iron combo':'one model through the set';
+  var t=sp+' shaft in a '+ht+', '+cb;
+  return t.charAt(0).toUpperCase()+t.slice(1);
+}
+var COMBO_IRONS = (function(){ var c=PLAYERS.filter(function(p){return p.cb==='Yes'&&p.cn;}).map(function(p){return p.cn;}).sort(); return c.length?c[Math.floor(c.length/2)]:2; })();
+
+// ── Drawing: the iron at address, its stiff section lit, the head type, and the set makeup ──
+function ironDefs() {
+  var d=sv('defs',{});
+  function grad(kind,id,attrs,stops){ var g=sv(kind,attrs); g.setAttribute('id',id); stops.forEach(function(s){ g.appendChild(sv('stop',{offset:s[0],'stop-color':s[1],'stop-opacity':s[2]===undefined?1:s[2]})); }); d.appendChild(g); }
+  grad('linearGradient','ir-steel',{x1:0,y1:0,x2:0,y2:1},[[0,'#f6faf8'],[.42,'#c3d1ca'],[1,'#6d8178']]);
+  grad('linearGradient','ir-cav',{x1:0,y1:0,x2:0,y2:1},[[0,'#55675e'],[1,'#2b3832']]);
+  grad('linearGradient','ir-grip',{x1:0,y1:0,x2:0,y2:1},[[0,'#4b5751'],[.3,'#27302b'],[1,'#080c0a']]);
+  grad('radialGradient','ir-glow',{cx:.5,cy:.5,r:.5},[[0,'#3f8a69',.55],[1,'#3f8a69',0]]);
+  grad('radialGradient','ir-pad',{cx:.5,cy:.6,r:.5},[[0,'#fff',.55],[1,'#fff',0]]);
+  return d;
+}
+var SH = {x0:150, y0:34, x1:552, y1:300};   // shaft from the grip end to the hosel
+function along(f) { return [SH.x0+(SH.x1-SH.x0)*f, SH.y0+(SH.y1-SH.y0)*f]; }
+function shaftBand(f0, f1, w0, w1) {
+  var a=Math.atan2(SH.y1-SH.y0,SH.x1-SH.x0), nx=-Math.sin(a), ny=Math.cos(a), p=along(f0), q=along(f1);
+  return 'M'+(p[0]+nx*w0)+' '+(p[1]+ny*w0)+'L'+(q[0]+nx*w1)+' '+(q[1]+ny*w1)+'L'+(q[0]-nx*w1)+' '+(q[1]-ny*w1)+'L'+(p[0]-nx*w0)+' '+(p[1]-ny*w0)+'Z';
+}
+var IRON_OUT = 'M548 304 C596 296 690 270 756 256 C796 248 826 262 828 290 C830 318 812 338 782 340 L604 342 C578 342 556 334 550 318 Z';
+function drawIron(svg, r) {
+  svg.textContent=''; svg.appendChild(ironDefs());
+  function add(tag, attrs, text){ var e=sv(tag,attrs,text); svg.appendChild(e); return e; }
+  add('ellipse',{cx:690,cy:300,rx:210,ry:120,fill:'url(#ir-glow)'});
+  add('path',{d:'M500 344 H850',stroke:'#2f6a51','stroke-width':2});
+  // shaft: grip, then butt, mid and tip thirds; the recommended stiff section(s) lit
+  var lit=r.specs.sp.tops, secs=[['Butt-stiff','Butt',.22,.48],['Mid-stiff','Mid',.48,.74],['Tip-stiff','Tip',.74,1]];
+  function w(f){ return 7-3*f; }
+  secs.forEach(function(s){
+    var on=lit.indexOf(s[0])>=0;
+    if(on) add('path',{d:shaftBand(s[2],s[3],w(s[2])+7,w(s[3])+7),fill:'#c9f26b',opacity:.22});
+    add('path',{d:shaftBand(s[2],s[3],w(s[2]),w(s[3])),fill:on?'#c9f26b':'#7fa894'});
   });
-  box.appendChild(list);
-  if(items.length > POOL_LIMIT) {
-    var more = el('button','pool-more','Show all '+items.length);
-    more.type = 'button';
-    more.setAttribute('aria-expanded','false');
-    more.addEventListener('click', function(){
-      var open = box.classList.toggle('open');
-      more.textContent = open ? 'Show top '+POOL_LIMIT : 'Show all '+items.length;
-      more.setAttribute('aria-expanded', open?'true':'false');
+  add('path',{d:shaftBand(.22,1,1.5,.8),fill:'#fff',opacity:.35,transform:'translate(-2 -2)'});
+  [.48,.74].forEach(function(f){ add('path',{d:shaftBand(f-.004,f+.004,w(f)+1,w(f)+1),fill:'#0f3527'}); });
+  add('path',{d:shaftBand(0,.22,9.5,8),fill:'url(#ir-grip)'});
+  secs.forEach(function(s){
+    var on=lit.indexOf(s[0])>=0, m=along((s[2]+s[3])/2), x=m[0]+26, y=m[1]-22;
+    add('text',{x:x,y:y,'text-anchor':'start',fill:on?'#c9f26b':'#a9c9b9','font-size':on?19:16,'font-weight':on?800:600},on?s[1]+' · stiff':s[1]);
+  });
+  // head: hosel, body, and the back of a blade or a cavity back
+  var cavity=r.specs.ht.tops[0]==='Cavity Back';
+  add('path',{d:'M540 286 L560 282 L566 312 L548 316 Z',fill:'url(#ir-steel)'});
+  add('path',{d:IRON_OUT,fill:'url(#ir-steel)'});
+  if(cavity) {
+    add('path',{d:'M590 306 C640 298 712 282 760 274 C786 270 802 280 802 298 C802 314 790 322 768 323 L610 324 C594 324 584 314 590 306 Z',fill:'url(#ir-cav)'});
+    add('path',{d:'M612 312 H770',stroke:'#c9f26b','stroke-width':3,'stroke-linecap':'round',opacity:.8});
+  } else {
+    add('ellipse',{cx:690,cy:314,rx:105,ry:18,fill:'url(#ir-pad)'});
+    add('path',{d:'M566 302 C620 292 700 270 756 260',stroke:'#fff','stroke-width':2,opacity:.6,fill:'none'});
+  }
+  add('path',{d:IRON_OUT,fill:'none',stroke:'#e8f2ec','stroke-opacity':.55,'stroke-width':1.4});
+  add('text',{x:690,y:372,'text-anchor':'middle',fill:'#fff','font-size':17,'font-weight':700},
+    r.specs.ht.tops.length>1?'Blade or cavity back':cavity?'Cavity back':'Blade');
+  // set makeup: long irons marked when a combo is recommended
+  var combo=r.specs.cb.tops.indexOf('Yes')>=0, firm=r.specs.cb.tops.length===1;
+  ['4','5','6','7','8','9','P'].forEach(function(n,i){
+    var x=40+i*44, longOne=combo&&i<COMBO_IRONS;
+    add('rect',{x:x,y:300,width:36,height:44,rx:8,fill:longOne?'#c9f26b':'#1b4a38',stroke:longOne&&!firm?'#fff':'none','stroke-dasharray':'4 4'});
+    add('text',{x:x+18,y:328,'text-anchor':'middle',fill:longOne?'#10301f':'#e4f1e8','font-size':16,'font-weight':700,'class':'be-fixed'},n);
+  });
+  add('text',{x:40,y:286,fill:'#a9c9b9','font-size':15},!combo?'One model through the set':firm?'Long irons in a more forgiving model':'Combo optional in the long irons');
+}
+
+// ── Checklist ──
+function groupSize(key, v) { var f={}; f[key]=v; return where(f).length; }
+function renderIronList(box) {
+  box.textContent='';
+  ICATS.forEach(function(c){
+    var pick=ironState.picks[c.key], q=el('div','be-q'+(pick?' done':''));
+    var tick=el('div','be-tick'), ts=sv('svg',{viewBox:'0 0 16 16','aria-hidden':'true'}); ts.appendChild(sv('path',{d:'M3 8.5l3.2 3.2L13 5'})); tick.appendChild(ts); q.appendChild(tick);
+    var body=el('div'), head=el('div','be-q-head'), nm=el('div','be-q-name',c.name); nm.id='ir-l-'+c.key;
+    head.appendChild(nm); head.appendChild(el('span',null,c.hint)); body.appendChild(head);
+    var seg=el('div','be-seg'); seg.setAttribute('role','group'); seg.setAttribute('aria-labelledby',nm.id);
+    c.opts.forEach(function(o){
+      var b=el('button',null,o[1]||o[0]); b.type='button'; b.id='ir-'+c.key+'-'+o[0].replace(/\s/g,''); b.setAttribute('aria-pressed',pick===o[0]?'true':'false');
+      if(o[2]) b.appendChild(el('small',null,o[2]));
+      b.addEventListener('click',function(){
+        if(ironState.picks[c.key]===o[0]) delete ironState.picks[c.key]; else ironState.picks[c.key]=o[0];
+        var id=b.id; renderIronList(box); var again=document.getElementById(id); if(again) again.focus({preventScroll:true});
+        renderIronBuild();
+      });
+      seg.appendChild(b);
     });
+    body.appendChild(seg);
+    if(pick) {
+      var n=groupSize(c.key,pick);
+      if(n<MIN_GROUP) body.appendChild(el('div','be-thin',n?'Only '+plural(n,'tour player')+' here, so it doesn’t count yet.':'No tour players recorded here yet, so it doesn’t count.'));
+    }
+    if(c.key==='p'&&pick&&ironState.picks.g&&where({g:ironState.picks.g,p:pick}).length<MIN_GROUP)
+      body.appendChild(el('div','be-note ir-pnote','Fewer than '+MIN_GROUP+' tour players share this grip and post together, so they count as two separate signals.'));
+    q.appendChild(body); box.appendChild(q);
+  });
+}
+
+// ── Live build ──
+function specCells(box, r) {
+  box.textContent='';
+  SPECS.forEach(function(o){
+    var s=r.specs[o.key], c=el('div','be-num ir-num'), top=s.tops[0];
+    c.appendChild(el('span',null,o.label));
+    c.appendChild(el('b',null,s.tops.map(function(v){return o.names[v]||v;}).join(' / ').replace('Long-iron combo','Combo').replace('One model through the set','One model')));
+    var bar=el('div','ir-split');
+    o.values.forEach(function(v){ var seg=el('i',s.tops.indexOf(v)>=0?'on':null); seg.style.width=Math.round(s.support[v]*100)+'%'; seg.title=(o.names[v]||v)+' '+pct(s.support[v]); bar.appendChild(seg); });
+    c.appendChild(bar);
+    c.appendChild(el('small',null,s.tops.length>1?'Tie, '+s.tops.map(function(v){return pct(s.support[v]);}).join(' and '):pct(s.support[top])+(s.fieldOnly?' of all tour players':' of the tour signals')));
+    box.appendChild(c);
+  });
+}
+function bestMatch(r) {
+  var h=r.heads[0], s=r.shafts[0];
+  return h&&s?'Best match: '+h.name+' with '+s.name:'';
+}
+function renderIronBuild() {
+  if(!ironRoot) return;
+  ironSaveLabel();
+  var r=buildRecommendations(ironData()), $=function(c){return ironRoot.querySelector(c);};
+  var n=Object.keys(ironState.picks).length;
+  $('.be-stage .be-stage-title').textContent=ironHeadline(r);
+  $('.be-sum-title').textContent=ironHeadline(r);
+  $('.be-count').textContent=n+' of '+ICATS.length+' checked';
+  specCells($('.be-stage .be-nums'),r); specCells($('.be-sum .be-nums'),r);
+  var mini=$('.be-mini-n'); mini.textContent='';
+  SPECS.forEach(function(o){ var s=r.specs[o.key], m=el('div',null,o.label); m.insertBefore(el('b',null,s.tops.length>1?'Tie':(o.names[s.tops[0]]||s.tops[0]).replace('Long-iron combo','Combo').replace('One model through the set','One model')),m.firstChild); mini.appendChild(m); });
+  $('.be-go-t').textContent=bestMatch(r);
+  var svg=$('.be-svg');
+  svg.setAttribute('aria-label','Iron with a '+r.specs.sp.tops.join(' or ').toLowerCase()+' shaft and a '+r.specs.ht.tops.map(function(v){return v.toLowerCase();}).join(' or ')+' head.');
+  drawIron(svg,r);
+  renderSignals($('.ir-signals'),r); renderClosest($('.ir-closest'),r);
+  renderPool($('.ir-heads'),r,'heads'); renderPool($('.ir-shafts'),r,'shafts'); renderPool($('.ir-long'),r,'long');
+}
+function secHead(box, title, sub) { box.textContent=''; box.appendChild(el('h3',null,title)); if(sub) box.appendChild(el('p',null,sub)); }
+
+// Each signal votes with its own split; the bottom row is the average the build uses.
+function renderSignals(box, r) {
+  secHead(box,'What moved the build', r.signals.length?'Each checked category is a group of tour players. Groups with at least '+MIN_GROUP+' players vote with their split, and the votes are averaged. No signal overrides another.':'Check a category and the tour players who share it show up here. Until then the build is the split across all tour players.');
+  if(!r.signals.length) return;
+  var wrap=el('div','be-tablewrap'), t=el('table'), th=el('thead'), hr=el('tr'), tb=el('tbody');
+  ['Signal','Players'].concat(SPECS.map(function(o){return o.label;})).forEach(function(h){ hr.appendChild(el('th',null,h)); });
+  th.appendChild(hr); t.appendChild(th);
+  r.signals.forEach(function(s){
+    var tr=el('tr'); tr.appendChild(el('td',null,s.label)); tr.appendChild(el('td',null,String(s.list.length)));
+    SPECS.forEach(function(o){
+      var tl=tally(s.list,o.key);
+      if(tl.n<MIN_GROUP) { tr.appendChild(el('td','na',tl.n?'Too few':'–')); return; }
+      var top=o.values.slice().sort(function(a,b){return (tl.counts[b]||0)-(tl.counts[a]||0);})[0];
+      var lift=share(tl,top)-share(tally(s.field,o.key),top);
+      tr.appendChild(el('td',lift>=LOOK?'up':null,(o.names[top]||top).replace('Long-iron combo','Combo').replace('One model through the set','One model')+' '+pct(share(tl,top))));
+    });
+    tb.appendChild(tr);
+  });
+  var tot=el('tr','tot'); tot.appendChild(el('td',null,'Build')); tot.appendChild(el('td',null,String(r.backers)));
+  SPECS.forEach(function(o){ var s=r.specs[o.key]; tot.appendChild(el('td',null,s.tops.map(function(v){return (o.names[v]||v).replace('Long-iron combo','Combo').replace('One model through the set','One model')+' '+pct(s.support[v]);}).join(' / '))); });
+  tb.appendChild(tot); t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
+  box.appendChild(el('p','be-note ir-key','Shaded: this group leans at least '+Math.round(LOOK*100)+' points further that way than the tour field.'));
+}
+function renderClosest(box, r) {
+  box.textContent=''; box.hidden=!r.closest.length; if(!r.closest.length) return;
+  secHead(box,'Closest tour players','Ordered by how many of the checked traits they share.');
+  var wrap=el('div','be-tablewrap'), t=el('table'), th=el('thead'), hr=el('tr'), tb=el('tbody');
+  ['Player','Shares','Shaft','Profile','Flex','Head','Type','Long irons'].forEach(function(h){ hr.appendChild(el('th',null,h)); });
+  th.appendChild(hr); t.appendChild(th);
+  r.closest.slice(0,8).forEach(function(x){
+    var pl=x.pl, tr=el('tr'), combo=pl.cb==='Yes'?(pl.cm||'Combo'):pl.cb==='No'?'Same model':null;
+    [pl.n, x.m+' of '+r.entered, pl.sh, pl.sp, pl.fx, pl.hd, pl.ht==='Cavity Back'?'Cavity back':pl.ht, combo].forEach(function(v){ tr.appendChild(el('td',v?null:'na',v||'–')); });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); wrap.appendChild(t); box.appendChild(wrap);
+}
+
+// ── Results lists ──
+function headArt(type) {
+  var v=sv('svg',{viewBox:'540 244 296 106','aria-hidden':'true'});
+  v.appendChild(sv('path',{d:IRON_OUT,fill:'#c9d8d0'}));
+  if(type==='Cavity Back') v.appendChild(sv('path',{d:'M590 306 C640 298 712 282 760 274 C786 270 802 280 802 298 C802 314 790 322 768 323 L610 324 C594 324 584 314 590 306 Z',fill:'#5e7268'}));
+  else v.appendChild(sv('path',{d:'M566 302 C620 292 700 270 756 260',stroke:'#fff','stroke-width':4,fill:'none'}));
+  return v;
+}
+function profileArt(sp) {
+  var g=sv('svg',{viewBox:'0 0 900 26',preserveAspectRatio:'none','aria-hidden':'true'});
+  var stiff={'Butt-stiff':0,'Mid-stiff':1,'Tip-stiff':2}[sp];
+  function band(x0,x1,f0,f1,fill,op){ function h(q){return 12-6.5*q/900;} g.appendChild(sv('path',{d:'M'+x0+' '+(13+h(x0)*f0)+'L'+x1+' '+(13+h(x1)*f0)+'L'+x1+' '+(13+h(x1)*f1)+'L'+x0+' '+(13+h(x0)*f1)+'Z',fill:fill,opacity:op||1})); }
+  [0,1,2].forEach(function(i){ band(i*300,i*300+300,-1,1,i===stiff?'#145c36':'#c4e0cf'); });
+  band(0,900,.3,1,'#04150c',.22); band(0,900,-.7,-.35,'#fff',.5);
+  [300,600].forEach(function(q){ band(q-3,q+3,-1,1,'#fff'); });
+  return g;
+}
+function whoText(it, r) {
+  var names=it.players.slice().sort(function(a,b){return b.m-a.m||a.n.localeCompare(b.n);}).map(function(p){return p.n;});
+  var t=plural(it.players.length,'tour player')+': '+names.slice(0,3).join(', ')+(names.length>3?' and '+(names.length-3)+' more':'');
+  return t+(r.entered&&it.best?'. Closest shares '+it.best+' of '+r.entered+' traits':'');
+}
+function renderPool(box, r, kind) {
+  var items=kind==='heads'?r.heads:kind==='shafts'?r.shafts:r.longIrons;
+  var combo=r.specs.cb.tops.indexOf('Yes')>=0;
+  if(kind==='heads') secHead(box,'Heads to test','Every '+r.specs.ht.tops.map(function(v){return v==='Cavity Back'?'cavity back':'blade';}).join(' and ')+' tour players use, closest tour match first.');
+  else if(kind==='shafts') secHead(box,'Shafts to test','Every '+r.specs.sp.tops.join(' and ').toLowerCase()+' shaft tour players use, closest tour match first. The flex is what those players play.');
+  else {
+    secHead(box,'Long irons', combo?'The models tour players swap into their long irons, closest tour match first. Most combo players switch the '+COMBO_IRONS+' longest irons.':'Most tour players who match this build play one model through the set, so no long-iron swap is suggested. The combo models tour players use are on the Iron Map tab.');
+    if(!combo) return;
+  }
+  if(!items.length) { box.appendChild(el('div','be-note','None in the research yet.')); return; }
+  var ol=el('ol',kind==='heads'?'be-heads ir-heads-list':'ir-rows');
+  items.forEach(function(it,i){
+    var li=el('li',(kind==='heads'?'be-head':'be-shaft')+(i>=SHOW_TOP?' ir-extra':''));
+    var t=el('div',kind==='heads'?'be-head-t':'be-shaft-hd'), w=el('div');
+    if(kind==='heads') { var pic=el('div','be-pic ir-pic'); pic.appendChild(headArt(it.type)); li.appendChild(pic); }
+    t.appendChild(el('div','be-rank',i+1));
+    w.appendChild(el('b',null,it.name));
+    w.appendChild(el('span',null,kind==='heads'?(it.type==='Cavity Back'?'Cavity back':it.type):kind==='shafts'?it.type+(it.flexes.length?', tour flex '+it.flexes.join(', '):''):'Long-iron combo'));
+    t.appendChild(w);
+    if(kind!=='heads') t.appendChild(el('div','be-wt',String(it.players.length)));
+    li.appendChild(t);
+    if(kind==='shafts') { var sp=el('div','be-shaft-pic'); sp.appendChild(profileArt(it.type)); li.appendChild(sp); }
+    li.appendChild(el('p','ir-who',whoText(it,r)));
+    ol.appendChild(li);
+  });
+  box.appendChild(ol);
+  if(items.length>SHOW_TOP) {
+    var more=el('button','be-btn ir-more','Show all '+items.length); more.type='button'; more.setAttribute('aria-expanded','false');
+    more.addEventListener('click',function(){ var open=box.classList.toggle('open'); more.textContent=open?'Show top '+SHOW_TOP:'Show all '+items.length; more.setAttribute('aria-expanded',open?'true':'false'); });
     box.appendChild(more);
   }
-  return box;
 }
-function statBlock(val, lbl) {
-  var b = el('div','stat-block');
-  b.appendChild(el('div','stat-val',val));
-  b.appendChild(el('div','stat-lbl',lbl));
-  return b;
+
+// ── Views, saving, copying ──
+function showIronView(results) {
+  ironRoot.classList.toggle('results',results);
+  ironRoot.querySelector('.be-top h2').textContent=results?'Recommended equipment':'Iron fitting';
+  ironRoot.querySelector('.be-top p').textContent=results?ironPickText():introText;
+  window.scrollTo(0,0);
+  var h=ironRoot.querySelector('.be-top h2'); h.tabIndex=-1; h.focus({preventScroll:true});
 }
-function specName(o, v) { return o.names[v] || v; }
-
-function renderResults() {
-  var sidebar = document.getElementById('sidebar');
-  var content = document.getElementById('content');
-  clear(sidebar); clear(content);
-
-  if(!currentSession) {
-    var empty = el('div','empty');
-    empty.appendChild(icon('ti-clipboard-list'));
-    empty.appendChild(el('div','empty-title','No active fitting'));
-    empty.appendChild(el('div','empty-sub','Run a fitting or load a past session to see results here.'));
-    content.appendChild(empty);
-    return;
-  }
-  var d = currentSession.data, recs = currentSession.recs;
-  var profileText = recs.profileKey ? PROFILE_NAMES[recs.profileKey] : ([d.grip,d.post].filter(Boolean).join(' / ') || '—');
-
-  // Sidebar summary
-  var sec = el('div','sidebar-section');
-  sec.appendChild(makeSidebarLabel('Session summary'));
-  var sum = el('div','summary');
-  [['Player',d.name||'—'],['Handicap',d.hdcp||'—'],['Profile',profileText],['Lead grip',d.leadGrip||'—'],
-   ['Shot shape',d.shotShape||'—'],['Sway gap',d.swayGap!==null&&d.swayGap!==undefined ? d.swayGap+'" ('+recs.traits.swg+')' : '—'],
-   ['Current irons',[d.curHead,d.curShaft].filter(Boolean).join(' / ')||'—'],
-   ['7-iron speed',d.ss ? d.ss+' mph' : '—']
-  ].forEach(function(ln){
-    var row = el('div');
-    row.appendChild(el('span','summary-key',ln[0]+' '));
-    row.appendChild(document.createTextNode(ln[1]));
-    sum.appendChild(row);
+function ironPickText() {
+  var k=ironState.picks, bits=ICATS.filter(function(c){return k[c.key];}).map(function(c){ var o=c.opts.filter(function(x){return x[0]===k[c.key];})[0]; return c.name.toLowerCase()+' '+(o[1]||o[0]).toLowerCase(); });
+  return bits.length?bits.join(', '):'No categories checked, so this is the split across all tour players.';
+}
+function ironText() {
+  var r=buildRecommendations(ironData()), L=['EMB iron fitting'+(playerName.trim()?': '+playerName.trim():''), ironPickText(), ironHeadline(r)];
+  SPECS.forEach(function(o){ var s=r.specs[o.key]; L.push(o.label+': '+s.tops.map(function(v){return (o.names[v]||v)+' '+pct(s.support[v]);}).join(' / ')); });
+  L.push('Heads: '+r.heads.slice(0,3).map(function(h){return h.name;}).join(', '));
+  L.push('Shafts: '+r.shafts.slice(0,3).map(function(s){return s.name;}).join(', '));
+  if(r.specs.cb.tops.indexOf('Yes')>=0&&r.longIrons.length) L.push('Long irons: '+r.longIrons.slice(0,3).map(function(s){return s.name;}).join(', '));
+  return L.join('\n');
+}
+function ironSaveKey() { return JSON.stringify([playerName.trim(),ironState.picks]); }
+function ironSaveLabel() {
+  var b=ironRoot&&ironRoot.querySelector('.be-save button'); if(!b) return;
+  if(playerName.trim()) ironRoot.querySelector('#be-name').removeAttribute('aria-invalid');
+  var same=savedKey&&savedKey===ironSaveKey(); b.disabled=!!same; b.textContent=same?'Saved':'Save fitting';
+}
+function ironSaveBar() {
+  var f=el('form','be-save'), l=el('label',null,'Player name'), i=document.createElement('input'), b=el('button','be-go-b','Save fitting');
+  i.id='be-name'; i.type='text'; i.autocomplete='off'; i.maxLength=80; i.value=playerName; l.htmlFor=i.id; b.type='submit';
+  i.addEventListener('input',function(){ playerName=i.value; ironSaveLabel(); });
+  f.addEventListener('submit',function(e){
+    e.preventDefault(); if(b.disabled) return;
+    if(!playerName.trim()) { i.focus(); i.setAttribute('aria-invalid','true'); return; }
+    var key=ironSaveKey(); b.disabled=true; b.textContent='Saving';
+    saveIronSession().then(function(ok){ if(ok) savedKey=key; ironSaveLabel(); },function(){ ironSaveLabel(); });
   });
-  sec.appendChild(sum);
-  sidebar.appendChild(sec);
-  if(d.notes) {
-    var nSec = el('div','sidebar-section');
-    nSec.appendChild(makeSidebarLabel('Notes'));
-    nSec.appendChild(el('div','summary-notes',d.notes));
-    sidebar.appendChild(nSec);
-  }
-  var newBtn = el('button','run-btn');
-  newBtn.type = 'button';
-  newBtn.appendChild(icon('ti-edit'));
-  newBtn.appendChild(document.createTextNode(' New fitting'));
-  newBtn.style.marginBottom = '24px';
-  newBtn.addEventListener('click', function(){ showPage('fitting'); });
-  sidebar.appendChild(newBtn);
+  f.appendChild(l); f.appendChild(i); f.appendChild(b); return f;
+}
+function loadIron(d) {
+  ironState.picks={}; playerName=d.name||''; savedKey='';
+  ICATS.forEach(function(c){ var v=d.picks[c.key]; if(v&&c.opts.some(function(o){return o[0]===v;})) ironState.picks[c.key]=v; });
+  introText=d.intro||'';
+}
 
-  // Player banner
-  var banner = el('div','player-banner');
-  var left = el('div');
-  left.appendChild(el('div','player-name',d.name||'Player'));
-  left.appendChild(el('div','player-meta',[profileText!=='—'?profileText:'',d.leadGrip?d.leadGrip+' lead hand':'',d.shotShape,d.hdcp?'Hdcp '+d.hdcp:''].filter(Boolean).join(' · ')||'—'));
-  if(recs.traits.swg) left.appendChild(el('div','player-band',(recs.traits.swg==='Small Gap'?'Small':'Large')+' iron sway gap'));
-  banner.appendChild(left);
-  var stats = el('div','player-stats');
-  if(d.ss) stats.appendChild(statBlock(String(d.ss),'mph'));
-  if(d.sr) stats.appendChild(statBlock(String(d.sr),'rpm'));
-  if(d.aa!==null && d.aa!==undefined) stats.appendChild(statBlock((d.aa>0?'+':'')+d.aa+'°','AoA'));
-  banner.appendChild(stats);
-  content.appendChild(banner);
-
-  // ── Zone 1: Recommendations ──
-  var zone1 = el('div','zone-block');
-  var zh = el('div','zone-header');
-  zh.appendChild(icon('ti-target-arrow'));
-  zh.appendChild(el('div','zone-header-title','Recommendations'));
-  zh.appendChild(el('div','zone-header-sub', recs.entered ? sizeLabel(recs.backers)+' · '+plural(recs.backers,'tour player') : 'Tour field · no traits entered'));
-  zone1.appendChild(zh);
-
-  var guide = el('div','guide');
-  guide.appendChild(el('div','guide-label','General guideline'));
-  guide.appendChild(el('div','guide-text',recs.guideline));
-  var parts = SPECS.map(function(o){
-    var s = recs.specs[o.key];
-    return s.tops.map(function(v){ return specName(o,v)+' '+pct(s.support[v]); }).join(' / ');
+function renderFitting() {
+  var content=document.getElementById('content'); clear(content);
+  ironRoot=el('div','be ir');
+  var top=el('div','be-top'), tt=el('div'); introText=introText||START_TEXT;
+  tt.appendChild(el('h2',null,'Iron fitting')); tt.appendChild(el('p',null,introText)); top.appendChild(tt);
+  var acts=el('div','be-acts'), copy=el('button','be-btn','Copy build'), clr=el('button','be-btn be-only-list','Start over'), back=el('button','be-btn be-back','Back to the checklist');
+  copy.type=clr.type=back.type='button'; back.addEventListener('click',function(){ showIronView(false); });
+  copy.addEventListener('click',function(){
+    function done(t){ copy.textContent=t; setTimeout(function(){copy.textContent='Copy build';},1600); }
+    try { navigator.clipboard.writeText(ironText()).then(function(){done('Copied');},function(){done('Copy blocked');}); } catch(e){ done('Copy blocked'); }
   });
-  guide.appendChild(el('div','guide-sub', (recs.entered ? 'Share of the combined tour signals: ' : 'Share of all tour players: ')+parts.join('  ·  ')));
-  zone1.appendChild(guide);
-
-  var headTypes = recs.specs.ht.tops.map(function(v){ return v==='Cavity Back' ? 'cavity backs' : 'blades'; }).join(' and ');
-  var pools = el('div','pools');
-  pools.appendChild(poolList('Iron heads — '+headTypes, recs.heads, 'head', recs.entered));
-  pools.appendChild(poolList('Iron shafts — '+recs.specs.sp.tops.join(' and ').toLowerCase(), recs.shafts, 'shaft', recs.entered));
-  if(recs.specs.cb.tops.indexOf('Yes') >= 0) {
-    pools.appendChild(poolList('Long-iron options', recs.longIrons, 'long', recs.entered));
-  } else {
-    var lbox = el('div','pool');
-    lbox.appendChild(el('div','pool-title','Long irons'));
-    lbox.appendChild(el('div','pool-note','Most matching tour players play one model through the set, so no long-iron swap is suggested. The models other players swap in are on the Iron Map tab.'));
-    pools.appendChild(lbox);
-  }
-  zone1.appendChild(pools);
-  zone1.appendChild(el('div','pool-key', recs.entered ? 'Ordered by the tour player closest to this one. The number is how many tour players use the model.' : 'Ordered by how many tour players use each model.'));
-  content.appendChild(zone1);
-
-  // ── Zone 2: Fitting Analysis (collapsible) ──
-  var zone2 = el('div','zone-block');
-  var bar = el('button','analysis-toggle-bar');
-  bar.type = 'button';
-  bar.id = 'analysis-toggle-bar';
-  bar.setAttribute('aria-expanded','false');
-  var barLeft = el('div','analysis-toggle-left');
-  barLeft.appendChild(icon('ti-chart-bar'));
-  barLeft.appendChild(el('span','analysis-toggle-title','Fitting Analysis'));
-  bar.appendChild(barLeft);
-  var chev = icon('ti-chevron-down'); chev.className += ' analysis-toggle-chevron';
-  bar.appendChild(chev);
-  zone2.appendChild(bar);
-  var body = el('div','analysis-body'), inner = el('div','analysis-body-inner');
-  body.appendChild(inner);
-  zone2.appendChild(body);
-  bar.addEventListener('click', function(){
-    var open = body.classList.toggle('open');
-    chev.classList.toggle('open');
-    bar.setAttribute('aria-expanded', open?'true':'false');
-  });
-
-  // Fitting signals
-  var strip = el('div','rules-strip');
-  strip.appendChild(el('div','rules-strip-title','Fitting signals detected'));
-  if(!recs.signals.length) {
-    var none = el('div','rule-item');
-    none.appendChild(icon('ti-chevron-right'));
-    none.appendChild(el('span',null,'No grip, post, lead grip, shot shape or sway gap entered, so the guideline is the split across all tour players.'));
-    strip.appendChild(none);
-  }
-  if(recs.profileSmall) {
-    var small = el('div','rule-item');
-    small.appendChild(icon('ti-chevron-right'));
-    small.appendChild(el('span',null,PROFILE_NAMES[recs.profileKey]+' has fewer than '+MIN_GROUP+' tour players, so grip and post are counted as two separate signals.'));
-    strip.appendChild(small);
-  }
-  recs.signals.forEach(function(s){
-    var item = el('div','rule-item');
-    item.appendChild(icon(s.kind==='bio' ? 'ti-activity' : 'ti-hand-finger'));
-    var span = el('span');
-    span.appendChild(el('strong','signal-name',s.label+': '));
-    if(s.list.length < MIN_GROUP) {
-      span.appendChild(document.createTextNode(plural(s.list.length,'tour player')+', too few to count toward the guideline.'));
-    } else {
-      var bits = SPECS.map(function(o){
-        var tl = tally(s.list,o.key);
-        if(tl.n < MIN_GROUP) return null;
-        var top = o.values.slice().sort(function(a,b){ return (tl.counts[b]||0)-(tl.counts[a]||0); })[0];
-        var diff = share(tl,top) - share(tally(s.field,o.key),top);
-        var flag = diff >= BIG ? ' (big difference)' : diff >= LOOK ? ' (worth a look)' : '';
-        return (tl.counts[top]||0)+' of '+tl.n+' '+specName(o,top).toLowerCase()+flag;
-      }).filter(Boolean);
-      span.appendChild(document.createTextNode(bits.join(' · ')+'. '+sizeLabel(s.list.length)+', '+plural(s.list.length,'player')+'.'));
-    }
-    item.appendChild(span);
-    strip.appendChild(item);
-  });
-  inner.appendChild(strip);
-
-  // SportsBox analysis
-  if(recs.sportsbox.length) {
-    inner.appendChild(sectionHeader('SportsBox analysis'));
-    var sbGrid = el('div','sb-grid');
-    recs.sportsbox.forEach(function(s){
-      var card = el('div','sb-card');
-      var top = el('div','sb-top');
-      top.appendChild(el('span','sb-name',s.name));
-      top.appendChild(el('span','sb-value',s.value));
-      card.appendChild(top);
-      card.appendChild(el('div','sb-signal',s.signal));
-      card.appendChild(el('div','sb-implication',s.implication));
-      sbGrid.appendChild(card);
-    });
-    inner.appendChild(sbGrid);
-  }
-
-  // How the signals combine
-  inner.appendChild(sectionHeader('How the signals combine'));
-  inner.appendChild(el('div','plain-note','Each signal with at least '+MIN_GROUP+' tour players votes with its own split, and the votes are averaged. No signal overrides another.'));
-  var combine = el('div','support');
-  SPECS.forEach(function(o){
-    var s = recs.specs[o.key];
-    var block = el('div','support-block');
-    block.appendChild(el('div','support-title',o.label+(s.fieldOnly ? ' — all tour players' : ' — '+plural(s.voters,'signal'))));
-    o.values.forEach(function(v){
-      var row = el('div','support-row');
-      row.appendChild(el('div','support-name',specName(o,v)));
-      var track = el('div','support-track'), fill = el('div','support-fill'+(s.tops.indexOf(v)>=0?' top':''));
-      fill.style.width = Math.round(s.support[v]*100)+'%';
-      track.appendChild(fill);
-      row.appendChild(track);
-      row.appendChild(el('div','support-pct',pct(s.support[v])));
-      block.appendChild(row);
-    });
-    combine.appendChild(block);
-  });
-  inner.appendChild(combine);
-
-  // Closest tour matches
-  if(recs.closest.length) {
-    inner.appendChild(sectionHeader('Closest tour matches'));
-    var scroll = el('div','scroll'), table = el('table');
-    var thead = el('thead'), hr = el('tr');
-    ['Player','Traits shared','Shaft','Profile','Flex','Head','Type','Long-iron combo'].forEach(function(h){ var th = el('th',null,h); th.scope='col'; hr.appendChild(th); });
-    thead.appendChild(hr); table.appendChild(thead);
-    var tb = el('tbody');
-    recs.closest.slice(0,15).forEach(function(x){
-      var pl = x.pl, tr = el('tr');
-      var combo = pl.cb==='Yes' ? (pl.cm||'Yes') : pl.cb==='No' ? 'No' : null;
-      [pl.n, x.m+' of '+recs.entered, pl.sh, pl.sp, pl.fx, pl.hd, pl.ht, combo].forEach(function(v){ tr.appendChild(el('td',null,v||'–')); });
-      tb.appendChild(tr);
-    });
-    table.appendChild(tb); scroll.appendChild(table);
-    inner.appendChild(scroll);
-  }
-  content.appendChild(zone2);
+  var list=el('div','be-list');
+  clr.addEventListener('click',function(){ loadIron({picks:{}}); introText=START_TEXT; ironRoot.querySelector('.be-top p').textContent=introText; var i=ironRoot.querySelector('#be-name'); if(i) i.value=''; renderIronList(list); renderIronBuild(); });
+  acts.appendChild(back); acts.appendChild(copy); acts.appendChild(clr); top.appendChild(acts); ironRoot.appendChild(top);
+  function goBtn(){ var g=el('button','be-go-b','Show heads and shafts'); g.type='button'; g.addEventListener('click',function(){ showIronView(true); }); return g; }
+  var cols=el('div','be-cols'), right=el('div'), stage=el('div','be-stage'), sh=el('div','be-stage-head'), title=el('div','be-stage-title');
+  title.setAttribute('aria-live','polite'); sh.appendChild(title); sh.appendChild(el('div','be-count')); stage.appendChild(sh);
+  stage.appendChild(sv('svg',{'class':'be-svg',viewBox:'0 0 860 390',role:'img'}));
+  stage.appendChild(el('div','be-nums ir-nums'));
+  var go=el('div','be-go'); go.appendChild(el('div','be-go-t')); go.appendChild(goBtn()); stage.appendChild(go); right.appendChild(stage);
+  right.appendChild(el('section','be-sec ir-signals')); right.appendChild(el('section','be-sec ir-closest'));
+  right.appendChild(el('p','be-foot','Built from the Irons sheet: '+PLAYERS.length+' tour players, with grip, post, lead-hand grip, shot shape and sway gap recorded for some of them. Groups under '+MIN_GROUP+' players don’t count, and options within '+Math.round(TIE_MARGIN*100)+' points of the leader show as a tie. Use the build as a starting point and let ball flight decide.'));
+  var res=el('div','be-res'), sum=el('div','be-sum'); sum.appendChild(el('div','be-stage-title be-sum-title')); sum.appendChild(el('div','be-nums ir-nums')); sum.appendChild(ironSaveBar()); res.appendChild(sum);
+  res.appendChild(el('section','be-sec ir-heads')); res.appendChild(el('section','be-sec ir-shafts')); res.appendChild(el('section','be-sec ir-long'));
+  cols.appendChild(list); cols.appendChild(right); ironRoot.appendChild(cols); ironRoot.appendChild(res);
+  var mini=el('div','be-mini'); mini.appendChild(el('div','be-mini-n ir-mini')); mini.appendChild(goBtn()); ironRoot.appendChild(mini);
+  content.appendChild(ironRoot);
+  renderIronList(list); renderIronBuild();
 }
 
 // ─── SESSIONS ────────────────────────────────────────────────────────────────
-async function saveSession(d, recs) {
-  if(!db) { toast('Database unavailable — session not saved','error'); return; }
-  var row = {
-    club:CLUB,
-    player_name:d.name||null, handicap:d.hdcp||null, height:d.height||null,
-    current_gamer:[d.curHead,d.curShaft].filter(Boolean).join(' / ')||null,
-    swing_speed:d.ss, ball_speed:d.bs, launch_angle:d.la, spin_rate:d.sr, attack_angle:d.aa, club_path:d.cp,
-    smash_factor:d.smash, dynamic_loft:d.dl,
-    sway_gap:d.swayGap, chest_lift:d.chestLift, lead_elbow:d.leadElbow, club_hand_gap:d.clubHandGap, pelvis_sway:d.pelvisSway,
-    grip:d.grip||null, post:d.post||null, shot_shape:d.shotShape||null, lead_grip:d.leadGrip||null,
-    notes:d.notes||null,
-    recommendations:JSON.stringify({club:CLUB, guideline:recs.guideline, ball:d.ball||null, curHead:d.curHead||null, curShaft:d.curShaft||null,
-      heads:recs.heads.slice(0,3).map(function(h){ return h.name; }), shafts:recs.shafts.slice(0,3).map(function(s){ return s.name; })})
-  };
-  try {
-    var result = await db.from('sessions').insert(row);
-    if(result.error) { toast('Could not save session','error'); return; }
-    toast('Session saved');
-    await loadSessions();
-  } catch(err) { toast('Could not save session','error'); }
+async function saveIronSession() {
+  if(!db) { toast('Database unavailable. Fitting not saved.','error'); return false; }
+  var r=buildRecommendations(ironData()), k=ironState.picks;
+  var row={club:CLUB, player_name:playerName.trim(), grip:k.g||null, post:k.p||null, lead_grip:k.lg||null, shot_shape:k.ss||null,
+    recommendations:JSON.stringify({club:CLUB, engine:'build', picks:Object.assign({},k), guideline:r.guideline, headline:ironHeadline(r),
+      heads:r.heads.slice(0,3).map(function(h){return h.name;}), shafts:r.shafts.slice(0,3).map(function(s){return s.name;}),
+      longIrons:r.specs.cb.tops.indexOf('Yes')>=0?r.longIrons.slice(0,3).map(function(s){return s.name;}):[]})};
+  var result;
+  try { result=await db.from('sessions').insert(row); } catch(err) { result={error:err}; }
+  if(result.error) { toast('Could not save the fitting. Try again.','error'); return false; }
+  toast('Fitting saved'); await loadSessions(); return true;
 }
 function parseRecs(s) {
   if(!s.recommendations) return {};
-  try { return typeof s.recommendations==='string' ? JSON.parse(s.recommendations) : s.recommendations; } catch(e) { return {}; }
+  try { return (typeof s.recommendations==='string'?JSON.parse(s.recommendations):s.recommendations)||{}; } catch(e) { return {}; }
 }
+var SESSION_FIELDS = [['handicap','Handicap',''],['height','Height',''],['grip','Grip',''],['post','Post',''],['lead_grip','Lead-hand grip',''],['shot_shape','Shot shape',''],
+  ['sway_gap','Sway gap','″'],['chest_lift','Chest lift','″'],['lead_elbow','Lead elbow','°'],['club_hand_gap','Club/hand gap','″'],['pelvis_sway','Pelvis sway','″'],
+  ['swing_speed','7-iron speed',' mph'],['ball_speed','Ball speed',' mph'],['launch_angle','Launch','°'],['spin_rate','Spin',' rpm'],['attack_angle','Attack angle','°'],['current_gamer','Current irons','']];
 function renderSessions() {
-  var sidebar = document.getElementById('sidebar');
-  var content = document.getElementById('content');
-  clear(sidebar); clear(content);
-
-  var sec = el('div','sidebar-section');
-  sec.appendChild(makeSidebarLabel('Past sessions'));
-  sec.appendChild(el('div',null,plural(sessionsList.length,'iron session')+' saved.'));
-  sidebar.appendChild(sec);
-
-  if(!sessionsList.length) {
-    var empty = el('div','empty');
-    empty.appendChild(icon('ti-history'));
-    empty.appendChild(el('div','empty-title','No sessions yet'));
-    empty.appendChild(el('div','empty-sub', db ? 'Sessions are saved automatically after each fitting.' : 'The database is unavailable, so past sessions cannot be loaded.'));
-    content.appendChild(empty);
-    return;
-  }
-  var hdr = el('div','page-head');
-  hdr.appendChild(el('div','page-title','Iron fitting sessions'));
-  hdr.appendChild(el('div','page-sub',plural(sessionsList.length,'session')+' saved.'));
-  content.appendChild(hdr);
-
-  sessionsList.forEach(function(s){
-    var item = el('div','session-list-item');
-    item.tabIndex = 0;
-    item.setAttribute('role','button');
-    var info = el('div');
-    info.appendChild(el('div','session-list-name',s.player_name||'Unnamed player'));
-    var profile = (s.grip&&s.post) ? PROFILE_NAMES[s.grip+'|'+s.post] : '';
-    info.appendChild(el('div','session-list-meta',[profile,'Hdcp '+(s.handicap||'—'),new Date(s.created_at).toLocaleDateString()].filter(Boolean).join(' · ')));
-    var rec = parseRecs(s);
-    if(rec.guideline) info.appendChild(el('div','session-list-rec',rec.guideline));
-    item.appendChild(info);
-    var delBtn = el('button','btn-sm danger');
-    delBtn.type = 'button';
-    delBtn.setAttribute('aria-label','Delete session');
-    delBtn.appendChild(icon('ti-trash'));
-    delBtn.addEventListener('click', function(e){ e.stopPropagation(); deleteSession(s.id); });
-    item.appendChild(delBtn);
-    item.addEventListener('click', function(){ loadSession(s.id); });
-    item.addEventListener('keydown', function(e){ if(e.target===item && (e.key==='Enter'||e.key===' ')) { e.preventDefault(); loadSession(s.id); } });
-    content.appendChild(item);
-  });
+  var content=document.getElementById('content'); clear(content);
+  var page=el('div','page');
+  page.appendChild(el('h2',null,'Saved iron fittings'));
+  page.appendChild(el('p',null,sessionsList.length?'Open one to see what was recorded and recommended that day.':db?'Nothing saved yet. Finish a fitting and save it from the results.':'The database is unavailable, so saved fittings can’t be loaded.'));
+  sessionsList.forEach(function(s){ page.appendChild(sessionItem(s)); });
+  content.appendChild(page);
 }
-function numOrNull(v) { return (v===null||v===undefined||v==='') ? null : parseFloat(v); }
-function loadSession(id) {
-  var s = sessionsList.find(function(x){ return x.id===id; });
-  if(!s) return;
-  var rec = parseRecs(s);
-  var d = {
-    name:s.player_name||'', hdcp:s.handicap||'', height:s.height||'', ball:rec.ball||'',
-    grip:s.grip||'', post:s.post||'', leadGrip:s.lead_grip||'', shotShape:s.shot_shape||'',
-    ss:numOrNull(s.swing_speed), bs:numOrNull(s.ball_speed), la:numOrNull(s.launch_angle), sr:numOrNull(s.spin_rate),
-    dl:numOrNull(s.dynamic_loft), aa:numOrNull(s.attack_angle), cp:numOrNull(s.club_path), smash:numOrNull(s.smash_factor),
-    swayGap:numOrNull(s.sway_gap), chestLift:numOrNull(s.chest_lift), leadElbow:numOrNull(s.lead_elbow),
-    clubHandGap:numOrNull(s.club_hand_gap), pelvisSway:numOrNull(s.pelvis_sway),
-    curHead:rec.curHead||'', curShaft:rec.curShaft||'', notes:s.notes||''
-  };
-  currentSession = {data:d, recs:buildRecommendations(d)};
-  document.getElementById('session-label').textContent = d.name||'Loaded session';
-  showPage('results');
+function sessionItem(s) {
+  var rec=parseRecs(s), item=el('details','ses'), sum=el('summary'), who=el('div','ses-who'), body=el('div','ses-body');
+  who.appendChild(el('b',null,s.player_name||'Unnamed player'));
+  who.appendChild(el('span',null,rec.headline||rec.guideline||''));
+  sum.appendChild(who);
+  sum.appendChild(el('span','ses-date',new Date(s.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})));
+  sum.appendChild(icon('ti-chevron-down'));
+  item.appendChild(sum);
+  var dl=el('dl');
+  function fact(label, value) { var d=el('div'); d.appendChild(el('dt',null,label)); d.appendChild(el('dd',null,value)); dl.appendChild(d); }
+  SESSION_FIELDS.forEach(function(f){ var v=s[f[0]]; if(v!==null&&v!==undefined&&v!=='') fact(f[1],v+f[2]); });
+  if(rec.picks&&rec.picks.swg) fact('Sway gap',rec.picks.swg==='Small Gap'?'Small':'Large');
+  if(rec.ball) fact('Ball',rec.ball);
+  body.appendChild(dl);
+  function block(label, text) { if(!text) return; var d=el('div','ses-rec'); d.appendChild(el('b',null,label)); d.appendChild(document.createTextNode(text)); body.appendChild(d); }
+  block('Build',rec.headline||rec.guideline);
+  block('Heads recommended',(rec.heads||[]).join(', '));
+  block('Shafts recommended',(rec.shafts||[]).join(', '));
+  block('Long irons',(rec.longIrons||[]).join(', '));
+  block('Fitting notes',s.notes);
+  var open=el('button','ses-open','Open in the fitting engine'); open.type='button';
+  open.addEventListener('click',function(){ openIronSession(s,rec); });
+  body.appendChild(open); item.appendChild(body);
+  return item;
 }
-async function deleteSession(id) {
-  if(!db || !confirm('Delete this session?')) return;
-  var result = await db.from('sessions').delete().eq('id',id).eq('club',CLUB);
-  if(!result.error) { sessionsList = sessionsList.filter(function(s){ return s.id!==id; }); toast('Session deleted'); renderSessions(); }
-  else toast('Could not delete','error');
+// Newer fittings store the exact picks; older ones stored the sway gap as a measurement.
+function openIronSession(s, rec) {
+  var picks=rec.picks||{g:s.grip, p:s.post, lg:s.lead_grip, ss:s.shot_shape, swg:swayGroup(s.sway_gap===null?null:parseFloat(s.sway_gap))};
+  loadIron({name:s.player_name, picks:picks, intro:'Loaded from '+(s.player_name||'this player')+'’s saved fitting. Anything you change stays here until you save it as a new one.'});
+  showPage('fitting');
 }
 
 // ─── IRON MAP ────────────────────────────────────────────────────────────────
@@ -1410,6 +1198,7 @@ function renderMapPlayers() {
 // ─── START ───────────────────────────────────────────────────────────────────
 buildNav();
 renderFitting();
+document.getElementById('sidebar').hidden = true;
 loadSessions().then(function(){ if(currentPage==='sessions') renderSessions(); });
 </script>
 </body>
