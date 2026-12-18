@@ -695,7 +695,8 @@ function shaftBand(f0, f1, w0, w1) {
   var a=Math.atan2(SH.y1-SH.y0,SH.x1-SH.x0), nx=-Math.sin(a), ny=Math.cos(a), p=along(f0), q=along(f1);
   return 'M'+(p[0]+nx*w0)+' '+(p[1]+ny*w0)+'L'+(q[0]+nx*w1)+' '+(q[1]+ny*w1)+'L'+(q[0]-nx*w1)+' '+(q[1]-ny*w1)+'L'+(p[0]-nx*w0)+' '+(p[1]-ny*w0)+'Z';
 }
-var IRON_OUT = 'M548 304 C596 296 690 270 756 256 C796 248 826 262 828 290 C830 318 812 338 782 340 L604 342 C578 342 556 334 550 318 Z';
+var IRON_OUT = 'M545 302 L551 292 L579 311 C584 306 590 300 600 297 L772 254 C800 247 822 262 824 290 C826 318 812 338 786 340 Q680 346 584 343 C574 342 568 334 572 321 Z';
+var IRON_CAV = 'M606 311 L768 273 C790 268 806 282 806 300 C806 317 796 326 778 327 L612 330 C598 330 594 317 606 311 Z';
 function drawIron(svg, r) {
   svg.textContent=''; svg.appendChild(ironDefs());
   function add(tag, attrs, text){ var e=sv(tag,attrs,text); svg.appendChild(e); return e; }
@@ -718,14 +719,13 @@ function drawIron(svg, r) {
   });
   // head: hosel, body, and the back of a blade or a cavity back
   var cavity=r.specs.ht.tops[0]==='Cavity Back';
-  add('path',{d:'M540 286 L560 282 L566 312 L548 316 Z',fill:'url(#ir-steel)'});
   add('path',{d:IRON_OUT,fill:'url(#ir-steel)'});
   if(cavity) {
-    add('path',{d:'M590 306 C640 298 712 282 760 274 C786 270 802 280 802 298 C802 314 790 322 768 323 L610 324 C594 324 584 314 590 306 Z',fill:'url(#ir-cav)'});
-    add('path',{d:'M612 312 H770',stroke:'#c9f26b','stroke-width':3,'stroke-linecap':'round',opacity:.8});
+    add('path',{d:IRON_CAV,fill:'url(#ir-cav)'});
+    add('path',{d:'M622 318 L770 288',stroke:'#c9f26b','stroke-width':3,'stroke-linecap':'round',opacity:.8});
   } else {
-    add('ellipse',{cx:690,cy:314,rx:105,ry:18,fill:'url(#ir-pad)'});
-    add('path',{d:'M566 302 C620 292 700 270 756 260',stroke:'#fff','stroke-width':2,opacity:.6,fill:'none'});
+    add('ellipse',{cx:700,cy:316,rx:96,ry:15,fill:'url(#ir-pad)',transform:'rotate(-8 700 316)'});
+    add('path',{d:'M602 302 L772 260',stroke:'#fff','stroke-width':2,opacity:.6,fill:'none'});
   }
   add('path',{d:IRON_OUT,fill:'none',stroke:'#e8f2ec','stroke-opacity':.55,'stroke-width':1.4});
   add('text',{x:690,y:372,'text-anchor':'middle',fill:'#fff','font-size':17,'font-weight':700},
@@ -850,8 +850,8 @@ function renderClosest(box, r) {
 function headArt(type) {
   var v=sv('svg',{viewBox:'540 244 296 106','aria-hidden':'true'});
   v.appendChild(sv('path',{d:IRON_OUT,fill:'#c9d8d0'}));
-  if(type==='Cavity Back') v.appendChild(sv('path',{d:'M590 306 C640 298 712 282 760 274 C786 270 802 280 802 298 C802 314 790 322 768 323 L610 324 C594 324 584 314 590 306 Z',fill:'#5e7268'}));
-  else v.appendChild(sv('path',{d:'M566 302 C620 292 700 270 756 260',stroke:'#fff','stroke-width':4,fill:'none'}));
+  if(type==='Cavity Back') v.appendChild(sv('path',{d:IRON_CAV,fill:'#5e7268'}));
+  else v.appendChild(sv('path',{d:'M602 302 L772 260',stroke:'#fff','stroke-width':4,fill:'none'}));
   return v;
 }
 function profileArt(sp) {
